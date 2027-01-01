@@ -26,30 +26,50 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 public var currentSection = 0
 
+@Preview
 @Composable
 fun App() {
     MaterialTheme {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFFEDE3F7))
         ) {
             // Левая панель навигации
             Column(
                 modifier = Modifier
-                    .width(112.dp)
+                    .width(300.dp)
                     .fillMaxHeight()
-                    .background(Color(0xFF2D1B45))
+                    .background(Color(0xFF1B4332))
                     .padding(vertical = 14.dp, horizontal = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                WavesLogo(modifier = Modifier.padding(bottom = 8.dp))
+                Row(
+                    modifier = Modifier.padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ){
+                    WavesLogo(modifier = Modifier.padding(bottom = 8.dp))
+                    Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                    Text(
+                            text = "Открытый берег",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                                )
+                    Text(
+                            text = "Пульт организатора",
+                            color = Color(0xFFEDE3F7),
+                            fontStyle = FontStyle.Italic
+                                )
+                        }
+                }
 
                 val sections = listOf(
                     "Главная",
@@ -84,20 +104,6 @@ fun App() {
                     .padding(24.dp),
                 contentAlignment = Alignment.TopStart
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "Открытый берег",
-                        color = Color(0xFF2D1B45),
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Пульт организатора",
-                        color = Color(0xFF705B83),
-                        fontStyle = FontStyle.Italic
-                    )
-                }
             }
         }
     }
