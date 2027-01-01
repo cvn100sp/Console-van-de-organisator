@@ -20,10 +20,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
@@ -34,7 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-public var currentSection = 0
+var currentSection by mutableIntStateOf(0)
 
 @Preview
 @Composable
@@ -97,7 +100,7 @@ fun App() {
                             .fillMaxWidth()
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFEDE3F7),
                             contentColor = Color(0xFF1B4332)
@@ -106,8 +109,18 @@ fun App() {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            // Маркер показывается только у активного раздела.
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(28.dp)
+                                    .background(
+                                        color = if (currentSection == index) Color(0xFF72D5D5) else Color.Transparent,
+                                        shape = RoundedCornerShape(2.dp)
+                                    )
+                            )
                             NavigationIcon(index)
                             Text(
                                 text = label,
