@@ -14,14 +14,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.jetbrains.skia.Font
-import org.jetbrains.skia.FontWeight
 
 public var currentSection = 0
 
@@ -42,7 +40,7 @@ fun App() {
                 Text(
                     text = "Открытый берег",
                     color = Color.White,
-                    fontWeight = FontWeight.BOLD
+                    fontWeight = FontWeight.Bold
                 )
 
                 Button(
