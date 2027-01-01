@@ -32,7 +32,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Exe)
             packageName = "Console van de organisator"
-            packageVersion = "0.1.0"
+            packageVersion = "0.0.1"
         }
     }
 }
