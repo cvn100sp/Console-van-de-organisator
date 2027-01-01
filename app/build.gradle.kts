@@ -1,3 +1,5 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
@@ -26,5 +28,11 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "com.android.consolevandeorganisator.MainKt"
+
+        nativeDistributions {
+            targetFormats(TargetFormat.Exe)
+            packageName = "Console van de organisator"
+            packageVersion = "0.1.0"
+        }
     }
 }
