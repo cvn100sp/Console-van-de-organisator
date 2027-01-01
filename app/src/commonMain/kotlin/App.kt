@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
@@ -102,13 +103,20 @@ fun App() {
                             contentColor = Color(0xFF1B4332)
                         )
                     ) {
-                        Text(
-                            text = label,
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Start,
-                            lineHeight = 18.sp
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            NavigationIcon(index)
+                            Text(
+                                text = label,
+                                modifier = Modifier.weight(1f),
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Start,
+                                lineHeight = 18.sp
+                            )
+                        }
                     }
                 }
             }
@@ -121,6 +129,74 @@ fun App() {
                     .padding(28.dp),
                 contentAlignment = Alignment.TopStart
             ) {
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavigationIcon(
+    index: Int,
+    color: Color = Color(0xFF1B4332)
+) {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val stroke = 1.8.dp.toPx()
+        val left = size.width * 0.12f
+        val top = size.height * 0.12f
+        val right = size.width * 0.88f
+        val bottom = size.height * 0.88f
+
+        when (index) {
+            0 -> {
+                val roof = Path().apply {
+                    moveTo(left, size.height * 0.48f)
+                    lineTo(size.width * 0.5f, top)
+                    lineTo(right, size.height * 0.48f)
+                }
+                drawPath(roof, color, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawLine(color, Offset(size.width * 0.25f, size.height * 0.43f), Offset(size.width * 0.25f, bottom), stroke)
+                drawLine(color, Offset(size.width * 0.75f, size.height * 0.43f), Offset(size.width * 0.75f, bottom), stroke)
+                drawLine(color, Offset(size.width * 0.25f, bottom), Offset(size.width * 0.75f, bottom), stroke)
+                drawRect(color, topLeft = Offset(size.width * 0.43f, size.height * 0.62f), size = androidx.compose.ui.geometry.Size(size.width * 0.14f, size.height * 0.26f), style = Stroke(stroke))
+            }
+            1 -> {
+                drawRect(color, Offset(size.width * 0.12f, size.height * 0.18f), androidx.compose.ui.geometry.Size(size.width * 0.32f, size.height * 0.28f), style = Stroke(stroke))
+                drawRect(color, Offset(size.width * 0.56f, size.height * 0.18f), androidx.compose.ui.geometry.Size(size.width * 0.32f, size.height * 0.28f), style = Stroke(stroke))
+                drawRect(color, Offset(size.width * 0.12f, size.height * 0.56f), androidx.compose.ui.geometry.Size(size.width * 0.32f, size.height * 0.28f), style = Stroke(stroke))
+                drawRect(color, Offset(size.width * 0.56f, size.height * 0.56f), androidx.compose.ui.geometry.Size(size.width * 0.32f, size.height * 0.28f), style = Stroke(stroke))
+            }
+            2 -> {
+                drawRoundRect(color, Offset(size.width * 0.12f, size.height * 0.2f), androidx.compose.ui.geometry.Size(size.width * 0.76f, size.height * 0.68f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(stroke), style = Stroke(stroke))
+                drawLine(color, Offset(size.width * 0.12f, size.height * 0.42f), Offset(size.width * 0.88f, size.height * 0.42f), stroke)
+                drawLine(color, Offset(size.width * 0.32f, size.height * 0.1f), Offset(size.width * 0.32f, size.height * 0.3f), stroke)
+                drawLine(color, Offset(size.width * 0.68f, size.height * 0.1f), Offset(size.width * 0.68f, size.height * 0.3f), stroke)
+            }
+            3 -> {
+                drawCircle(color, radius = size.width * 0.16f, center = Offset(size.width * 0.5f, size.height * 0.3f), style = Stroke(stroke))
+                val body = Path().apply {
+                    moveTo(size.width * 0.16f, bottom)
+                    cubicTo(size.width * 0.16f, size.height * 0.56f, size.width * 0.32f, size.height * 0.5f, size.width * 0.5f, size.height * 0.5f)
+                    cubicTo(size.width * 0.68f, size.height * 0.5f, size.width * 0.84f, size.height * 0.56f, size.width * 0.84f, bottom)
+                }
+                drawPath(body, color, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+            4 -> {
+                drawCircle(color, radius = size.width * 0.22f, style = Stroke(stroke))
+                drawCircle(color, radius = size.width * 0.08f)
+                repeat(8) { i ->
+                    val angle = i * (Math.PI / 4.0)
+                    val inner = size.width * 0.29f
+                    val outer = size.width * 0.42f
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    drawLine(
+                        color,
+                        Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner),
+                        Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer),
+                        stroke,
+                        cap = StrokeCap.Round
+                    )
+                }
             }
         }
     }
