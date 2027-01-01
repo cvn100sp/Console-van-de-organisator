@@ -13,7 +13,6 @@ kotlin {
             implementation("org.jetbrains.compose.foundation:foundation:1.10.0")
             implementation("org.jetbrains.compose.material3:material3:1.10.0-alpha05")
             implementation("org.jetbrains.compose.ui:ui:1.10.0")
-            implementation("org.jetbrains.compose.material:material-icons-extended:1.10.0")
         }
 
         val desktopMain by getting {
