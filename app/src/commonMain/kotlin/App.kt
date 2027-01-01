@@ -25,7 +25,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 public var currentSection = 0
 
@@ -40,23 +42,36 @@ fun App() {
             // Левая панель навигации
             Column(
                 modifier = Modifier
-                    .width(76.dp)
+                    .width(112.dp)
                     .fillMaxHeight()
                     .background(Color(0xFF2D1B45))
-                    .padding(vertical = 14.dp, horizontal = 10.dp),
+                    .padding(vertical = 14.dp, horizontal = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 WavesLogo(modifier = Modifier.padding(bottom = 8.dp))
 
-                listOf("⌂", "▦", "◷", "♙", "⚙").forEachIndexed { index, symbol ->
+                val sections = listOf(
+                    "Главная",
+                    "Ресурсы",
+                    "Бронирования",
+                    "Волонтёры",
+                    "Настройки"
+                )
+
+                sections.forEachIndexed { index, label ->
                     Button(
                         onClick = { currentSection = index },
-                        modifier = Modifier.size(54.dp),
+                        modifier = Modifier.size(96.dp),
                         shape = RectangleShape,
-                        contentPadding = PaddingValues(0.dp)
+                        contentPadding = PaddingValues(4.dp)
                     ) {
-                        Text(text = symbol)
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 14.sp
+                        )
                     }
                 }
             }
