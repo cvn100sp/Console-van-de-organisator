@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,6 +67,7 @@ fun App() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Spacer(Modifier.padding(4.dp))
                     WavesLogo()
                     Column(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -102,13 +104,12 @@ fun App() {
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFEDE3F7),
+                            containerColor = if(index==currentSection) Color(0xFFDCEEDC) else Color(0xFFEDE3F7),
                             contentColor = Color(0xFF1B4332)
                         )
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth()
-                                        .background(if(index==currentSection) Color(0xFFDCEEDC) else Color.White),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
