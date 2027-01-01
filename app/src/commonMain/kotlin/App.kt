@@ -5,12 +5,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -27,8 +32,9 @@ public var currentSection = 0
 fun App() {
     MaterialTheme {
         Box(
-            modifier = Modifier.fillMaxSize()
-                .background(Color(0xFF123D2A)),
+            modifier = Modifier.fillMaxHeight()
+                .background(Color(0xFF123D2A))
+                .width(300.dp),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
@@ -36,12 +42,25 @@ fun App() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                WavesLogo()
-                Text(
-                    text = "Открытый берег",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ){
+                    WavesLogo(modifier = Modifier.padding(8.dp))
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Открытый берег",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Пульт организатора",
+                            color = Color(0xFFEDE3F7),
+                            fontStyle = FontStyle.Italic
+                        )
+                    }
+                }
 
                 Button(
                     onClick = { currentSection = 0 }
