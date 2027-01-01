@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,36 +42,43 @@ fun App() {
         Row(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Color(0xFFEDE3F7))
         ) {
             // Левая панель навигации
             Column(
                 modifier = Modifier
-                    .width(300.dp)
+                    .width(280.dp)
                     .fillMaxHeight()
                     .background(Color(0xFF1B4332))
-                    .padding(vertical = 14.dp, horizontal = 8.dp),
+                    .padding(vertical = 20.dp, horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Логотип и название проекта
                 Row(
-                    modifier = Modifier.padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ){
-                    WavesLogo(modifier = Modifier.padding(bottom = 8.dp))
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    WavesLogo()
                     Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                    Text(
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
                             text = "Открытый берег",
                             color = Color.White,
-                            fontWeight = FontWeight.Bold
-                                )
-                    Text(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                        Text(
                             text = "Пульт организатора",
                             color = Color(0xFFEDE3F7),
-                            fontStyle = FontStyle.Italic
-                                )
-                        }
+                            fontStyle = FontStyle.Italic,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
 
                 val sections = listOf(
@@ -82,15 +92,22 @@ fun App() {
                 sections.forEachIndexed { index, label ->
                     Button(
                         onClick = { currentSection = index },
-                        modifier = Modifier.size(96.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        contentPadding = PaddingValues(4.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFEDE3F7),
+                            contentColor = Color(0xFF1B4332)
+                        )
                     ) {
                         Text(
                             text = label,
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 14.sp
+                            modifier = Modifier.fillMaxWidth(),
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Start,
+                            lineHeight = 18.sp
                         )
                     }
                 }
@@ -101,7 +118,7 @@ fun App() {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(24.dp),
+                    .padding(28.dp),
                 contentAlignment = Alignment.TopStart
             ) {
             }
