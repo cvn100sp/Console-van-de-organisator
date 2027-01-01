@@ -1,6 +1,7 @@
 package com.android.consolevandeorganisator
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import org.jetbrains.skia.Font
+import org.jetbrains.skia.FontWeight
 
 public var currentSection = 0
 
@@ -26,7 +29,8 @@ public var currentSection = 0
 fun App() {
     MaterialTheme {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize()
+                .background(Color(0xFF123D2A)),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
@@ -35,7 +39,11 @@ fun App() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 WavesLogo()
-                Text(text = "Открытый берег")
+                Text(
+                    text = "Открытый берег",
+                    color = Color.White,
+                    fontWeight = FontWeight.BOLD
+                )
 
                 Button(
                     onClick = { currentSection = 0 }
