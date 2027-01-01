@@ -107,7 +107,8 @@ fun App() {
                         )
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth()
+                                        .background(if(index==currentSection) Color(0xFFDCEEDC) else Color.White),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -115,9 +116,9 @@ fun App() {
                             Box(
                                 modifier = Modifier
                                     .width(4.dp)
-                                    .height(28.dp)
+                                    .height(20.dp)
                                     .background(
-                                        color = if (currentSection == index) Color(0xFF72D5D5) else Color.Transparent,
+                                        color = if (currentSection == index) Color(0xFF1B4332) else Color.Transparent,
                                         shape = RoundedCornerShape(2.dp)
                                     )
                             )
