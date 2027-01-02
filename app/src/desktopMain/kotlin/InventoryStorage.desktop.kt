@@ -198,7 +198,7 @@ actual object InventoryStorage {
         """.trimIndent()
         return if(dashboard) query(sql,now(),now()){toHelp()} else query(sql,now()){toHelp()}
     }
-    private fun ResultSet.toHelp() = HelpRequest(n("id"),t("created_at"),t("status"),n("work_type_id"),t("work_name"),n("venue_id"),t("venue_name"),nullable("room_id"),t("room_name"),t("due_at"),i("is_urgent")!=0,nullableText("responsible_type"),nullable("responsible_id"),t("responsible_name"),t("responsible_phone"),t("description"),nullableText("completed_at"))
+    private fun ResultSet.toHelp() = HelpRequest(n("id"),t("created_at"),t("status"),n("work_type_id"),t("work_name"),n("venue_id"),t("venue_name"),nullable("room_id"),t("room_name"),t("due_at"),i("is_overdue")!=0,i("is_urgent")!=0,nullableText("responsible_type"),nullable("responsible_id"),t("responsible_name"),t("responsible_phone"),t("description"),nullableText("completed_at"))
     actual fun addHelpRequest(x:HelpRequestInput):Long {
         require(x.status in helpStatuses) { "Недопустимый статус" }; parse(x.createdAt); parse(x.dueAt)
         require(scalar("SELECT COUNT(*) FROM venues WHERE id=?",x.venueId)==1L) { "Выберите площадку" }

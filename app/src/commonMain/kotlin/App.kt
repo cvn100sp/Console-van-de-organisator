@@ -316,7 +316,7 @@ private fun VolunteersScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
                             shift.venueName + " · " + shift.roomName, Workspace)
                         shift.positions.forEach { pos ->
                             RecordCard("↳ " + pos.taskName, "Волонтёров: " + pos.assignedCount + " из " + pos.requiredCount,
-                                "Назначенные копируют время и место смены",
+                                pos.assignedNames.ifBlank { "Нет назначенных волонтёров" },
                                 if (pos.assignedCount < pos.requiredCount) NewYellow else Mint)
                         }
                     }
