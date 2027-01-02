@@ -39,6 +39,7 @@ private var pendingAssignmentShift by mutableStateOf<Long?>(null)
 private var pendingAssignmentPosition by mutableStateOf<Long?>(null)
 private var returnFoundDialog by mutableStateOf(false)
 private var selectedFoundItemId by mutableStateOf<Long?>(null)
+private var selectedHelpRequestId by mutableStateOf<Long?>(null)
 
 @Composable
 fun App() {
@@ -160,7 +161,7 @@ private fun DashboardScreen(refresh: Int) {
                 }
                 RecordCard(request.workName, request.dueAt + " · " + request.venueName + " / " + request.roomName,
                     "Ответственный: " + request.responsibleName.ifBlank { "не назначен" } + " · " + request.status,
-                    color, trailing = { TextButton(onClick = { currentSection = 4 }) { Text("Открыть") } })
+                    color, trailing = { TextButton(onClick = { selectedHelpRequestId = request.id; currentSection = 4 }) { Text("Открыть") } })
             }
         }
         Panel("Незаполненные позиции волонтёров", "Смена, площадка, помещение и задача") {
@@ -170,7 +171,7 @@ private fun DashboardScreen(refresh: Int) {
                     item.venueName + " / " + item.roomName,
                     "Назначено " + item.assignedCount + " из " + item.requiredCount,
                     NewYellow, trailing = {
-                        TextButton(onClick = { volunteersTab = "Назначения"; currentSection = 3 }) { Text("Назначить") }
+                        TextButton(onClick = { volunteersTab = "Назначения"; pendingAssignmentShift = item.shiftId; pendingAssignmentPosition = item.positionId; addAssignmentDialog = true; currentSection = 3 }) { Text("Назначить") }
                     })
             }
         }
@@ -426,6 +427,20 @@ private fun RequestsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
             runAction { InventoryStorage.addFoundItem(item);add=false }
         }
     }
+    val focusedRequest = requests.firstOrNull { it.id == selectedHelpRequestId }
+    if (focusedRequest != null) {
+        HelpRequestDetailsDialog(
+            request = focusedRequest,
+            onDismiss = { selectedHelpRequestId = null },
+            onSaveStatus = { status ->
+                runAction {
+                    InventoryStorage.updateHelpRequestStatus(focusedRequest.id, status)
+                    selectedHelpRequestId = null
+                }
+            }
+        )
+    }
+
     if(returnFoundDialog) {
         val item=found.firstOrNull{it.id==selectedFoundItemId}
         if(item!=null) ReturnFoundDialog(item.name,{returnFoundDialog=false}) { date,to ->
@@ -462,7 +477,7 @@ private fun ReportsScreen(refresh:Int) {
             if(list.isEmpty()) EmptyState("Незаполненных позиций нет")
             list.forEach{item->RecordCard(item.taskName+" · "+item.shiftName,item.venueName+" / "+item.roomName,
                 "Назначено "+item.assignedCount+" из "+item.requiredCount,NewYellow,
-                trailing={TextButton(onClick={volunteersTab="Назначения";currentSection=3}){Text("Открыть")}})}
+                trailing={TextButton(onClick={volunteersTab="Назначения";pendingAssignmentShift=item.shiftId;pendingAssignmentPosition=item.positionId;addAssignmentDialog=true;currentSection=3}){Text("Назначить")}})}
         }
         Row(horizontalArrangement=Arrangement.spacedBy(14.dp)){
             Panel("Невозвращённые вещи","Бюро находок",Modifier.weight(1f)){
@@ -617,6 +632,39 @@ private fun HelpRequestDialog(types:List<Task>,venues:List<Venue>,rooms:List<Roo
     },{if(work!=null&&venue!=null)onSave(HelpRequestInput(created,status,work!!,venue!!,room,due,urgent,person?.type,person?.id,description))},
         created.isNotBlank()&&due.isNotBlank()&&work!=null&&venue!=null)
 }
+@Composable
+private fun HelpRequestDetailsDialog(
+    request: HelpRequest,
+    onDismiss: () -> Unit,
+    onSaveStatus: (String) -> Unit
+) {
+    var status by remember(request.id) { mutableStateOf(request.status) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(request.workName, color = Ink, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                InfoLine("Дата и время регистрации", request.createdAt)
+                InfoLine("Ожидаемый срок", request.dueAt)
+                InfoLine("Площадка", request.venueName)
+                InfoLine("Помещение", request.roomName.ifBlank { "Не указано" })
+                InfoLine("Срочность", if (request.isUrgent) "Срочная" else "Обычная")
+                InfoLine("Ответственный", request.responsibleName.ifBlank { "Не назначен" })
+                InfoLine("Телефон", request.responsiblePhone.ifBlank { "Не указан" })
+                TextDropdown("Статус", status, HelpStatuses) { status = it }
+                Text(request.description, color = Ink, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSaveStatus(status) }) { Text("Сохранить", color = Forest) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Закрыть", color = Muted) } }
+    )
+}
+
 @Composable
 private fun FoundItemDialog(rooms:List<Room>,onDismiss:()->Unit,onSave:(FoundItemInput)->Unit){
     var foundAt by remember{mutableStateOf("")};var name by remember{mutableStateOf("")};var room by remember{mutableStateOf<Long?>(null)}
