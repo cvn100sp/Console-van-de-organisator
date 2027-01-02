@@ -40,6 +40,7 @@ private var pendingAssignmentPosition by mutableStateOf<Long?>(null)
 private var returnFoundDialog by mutableStateOf(false)
 private var selectedFoundItemId by mutableStateOf<Long?>(null)
 private var selectedHelpRequestId by mutableStateOf<Long?>(null)
+private var editingHelpRequestId by mutableStateOf<Long?>(null)
 
 @Composable
 fun App() {
@@ -388,6 +389,7 @@ private fun RequestsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
                                 " · " + item.responsiblePhone,
                             when { item.status=="Выполнена" -> Mint; item.isUrgent -> UrgentRed; item.isOverdue -> OverdueOrange; else -> Workspace },
                             trailing = {
+                                TextButton(onClick = { editingHelpRequestId = item.id }) { Text("Изменить") }
                                 TextDropdown("Статус", item.status, HelpStatuses) { status ->
                                     runAction { InventoryStorage.updateHelpRequestStatus(item.id,status) }
                                 }
@@ -417,7 +419,7 @@ private fun RequestsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
         }
     }
     if(add) when(tab) {
-        "Заявки" -> HelpRequestDialog(types,venues,rooms,people,{add=false}) { input ->
+        "Заявки" -> HelpRequestDialog(null,types,venues,rooms,people,{add=false}) { input ->
             runAction { InventoryStorage.addHelpRequest(input);add=false }
         }
         "Виды работ" -> NameDescriptionDialog("Новый вид работ",{add=false}) { n,_ ->
@@ -427,6 +429,13 @@ private fun RequestsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
             runAction { InventoryStorage.addFoundItem(item);add=false }
         }
     }
+    val editingRequest = requests.firstOrNull { it.id == editingHelpRequestId }
+    if (editingRequest != null) {
+        HelpRequestDialog(editingRequest,types,venues,rooms,people,{ editingHelpRequestId = null }) { input ->
+            runAction { InventoryStorage.updateHelpRequest(editingRequest.id,input); editingHelpRequestId = null }
+        }
+    }
+
     val focusedRequest = requests.firstOrNull { it.id == selectedHelpRequestId }
     if (focusedRequest != null) {
         HelpRequestDetailsDialog(
@@ -611,14 +620,19 @@ private fun AddAssignmentsDialog(shifts:List<Shift>,volunteers:List<Person>,pres
         shift!=null&&position!=null&&chosen.isNotEmpty())
 }
 @Composable
-private fun HelpRequestDialog(types:List<Task>,venues:List<Venue>,rooms:List<Room>,responsible:List<ResponsibleOption>,
+private fun HelpRequestDialog(initial:HelpRequest?,types:List<Task>,venues:List<Venue>,rooms:List<Room>,responsible:List<ResponsibleOption>,
     onDismiss:()->Unit,onSave:(HelpRequestInput)->Unit){
-    var created by remember{mutableStateOf("")};var status by remember{mutableStateOf("Новая")}
-    var work by remember{mutableStateOf(types.firstOrNull()?.id)};var venue by remember{mutableStateOf(venues.firstOrNull()?.id)}
-    var room by remember{mutableStateOf<Long?>(null)};var due by remember{mutableStateOf("")};var urgent by remember{mutableStateOf(false)}
-    var personKey by remember{mutableStateOf("none")};var description by remember{mutableStateOf("")}
+    var created by remember(initial?.id) { mutableStateOf(initial?.createdAt ?: "") }
+    var status by remember(initial?.id) { mutableStateOf(initial?.status ?: "Новая") }
+    var work by remember(initial?.id) { mutableStateOf(initial?.workTypeId ?: types.firstOrNull()?.id) }
+    var venue by remember(initial?.id) { mutableStateOf(initial?.venueId ?: venues.firstOrNull()?.id) }
+    var room by remember(initial?.id) { mutableStateOf(initial?.roomId) }
+    var due by remember(initial?.id) { mutableStateOf(initial?.dueAt ?: "") }
+    var urgent by remember(initial?.id) { mutableStateOf(initial?.isUrgent ?: false) }
+    var personKey by remember(initial?.id) { mutableStateOf(if(initial?.responsibleType != null && initial.responsibleId != null) initial.responsibleType+":"+initial.responsibleId else "none") }
+    var description by remember(initial?.id) { mutableStateOf(initial?.description ?: "") }
     val person=responsible.firstOrNull{it.type+":"+it.id==personKey}
-    FormDialog("Новая заявка на помощь",onDismiss,{
+    FormDialog(if(initial==null)"Новая заявка на помощь" else "Редактирование заявки №"+initial.id,onDismiss,{
         Field("Дата и время регистрации",created,{created=it},placeholder="2027-01-03 09:00")
         TextDropdown("Статус",status,HelpStatuses,onSelected = { status = it })
         IdDropdown("Вид работ",work,types.map{it.id to it.name},{work=it})
