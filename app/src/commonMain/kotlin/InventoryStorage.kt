@@ -146,6 +146,7 @@ expect object InventoryStorage {
     fun helpRequests(): List<HelpRequest>
     fun dashboardHelpRequests(): List<HelpRequest>
     fun addHelpRequest(input: HelpRequestInput): Long
+    fun updateHelpRequest(id: Long, input: HelpRequestInput)
     fun updateHelpRequestStatus(id: Long, status: String)
 
     fun foundItems(): List<FoundItem>
