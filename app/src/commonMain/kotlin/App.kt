@@ -217,7 +217,9 @@ private fun ResourcesScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
     var tab by remember { mutableStateOf("Площадки") }
     var add by remember { mutableStateOf(false) }
     var selectedVenueFilter by remember { mutableStateOf<Long?>(null) }
+    var editingVenueId by remember { mutableStateOf<Long?>(null) }
     var editingRoomId by remember { mutableStateOf<Long?>(null) }
+    var editingEquipmentId by remember { mutableStateOf<Long?>(null) }
     val venues = remember(refresh) { InventoryStorage.venues() }
     val rooms = remember(refresh) { InventoryStorage.rooms() }
     val equipment = remember(refresh) { InventoryStorage.equipment() }
@@ -241,6 +243,7 @@ private fun ResourcesScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
                             "$roomCount помещений",
                             Workspace,
                             trailing = {
+                                TextButton(onClick = { editingVenueId = venue.id }) { Text("Изменить") }
                                 TextButton(onClick = {
                                     selectedVenueFilter = venue.id
                                     tab = "Помещения"
@@ -278,6 +281,7 @@ private fun ResourcesScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
                             when { item.isBroken -> "Неисправно"; item.isBooked -> "Выдано"; else -> "Исправно" },
                             if (item.isBroken) UrgentRed else if (item.isBooked) OverdueOrange else Workspace,
                             trailing = {
+                                TextButton(onClick = { editingEquipmentId = item.id }) { Text("Изменить") }
                                 TextButton(onClick = { runAction { InventoryStorage.setEquipmentBroken(item.id, !item.isBroken) } }) {
                                     Text(if (item.isBroken) "Исправно" else "Неисправно")
                                 }
@@ -288,14 +292,29 @@ private fun ResourcesScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
         }
     }
     if (add) when (tab) {
-        "Площадки" -> VenueDialog({ add = false }) { n, d ->
+        "Площадки" -> VenueDialog(null, { add = false }) { n, d ->
             runAction { InventoryStorage.addVenue(n, d); add = false }
         }
         "Помещения" -> RoomDialog(null, venues, selectedVenueFilter, { add = false }) { venueId, n, d ->
             runAction { InventoryStorage.addRoom(venueId, n, d); add = false }
         }
-        else -> EquipmentDialog({ add = false }) { n, b, d ->
+        else -> EquipmentDialog(null, { add = false }) { n, b, d ->
             runAction { InventoryStorage.addEquipment(n, b, d); add = false }
+        }
+    }
+    val editingVenue = venues.firstOrNull { it.id == editingVenueId }
+    if (editingVenue != null) {
+        VenueDialog(editingVenue, { editingVenueId = null }) { n, d ->
+            runAction { InventoryStorage.updateVenue(editingVenue.id, n, d); editingVenueId = null }
+        }
+    }
+    val editingEquipment = equipment.firstOrNull { it.id == editingEquipmentId }
+    if (editingEquipment != null) {
+        EquipmentDialog(editingEquipment, { editingEquipmentId = null }) { n, broken, d ->
+            runAction {
+                InventoryStorage.updateEquipment(editingEquipment.id, n, broken, d)
+                editingEquipmentId = null
+            }
         }
     }
     val editingRoom = rooms.firstOrNull { it.id == editingRoomId }
@@ -623,10 +642,19 @@ private fun SettingsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
 }
 
 @Composable
-private fun VenueDialog(onDismiss:()->Unit,onSave:(String,String)->Unit){
-    var name by remember{mutableStateOf("")};var desc by remember{mutableStateOf("")}
-    FormDialog("Новая площадка",onDismiss,{Field("Наименование",name,{name=it});Field("Описание",desc,{desc=it},multiline=true)},
-        {onSave(name,desc)},name.isNotBlank())
+private fun VenueDialog(initial: Venue?, onDismiss:()->Unit, onSave:(String,String)->Unit) {
+    var name by remember(initial?.id) { mutableStateOf(initial?.name ?: "") }
+    var desc by remember(initial?.id) { mutableStateOf(initial?.description ?: "") }
+    FormDialog(
+        if (initial == null) "Новая площадка" else "Редактирование площадки",
+        onDismiss,
+        {
+            Field("Наименование", name, { name = it })
+            Field("Описание", desc, { desc = it }, multiline = true)
+        },
+        { onSave(name, desc) },
+        name.isNotBlank()
+    )
 }
 @Composable
 private fun RoomDialog(
@@ -652,10 +680,27 @@ private fun RoomDialog(
     )
 }
 @Composable
-private fun EquipmentDialog(onDismiss:()->Unit,onSave:(String,Boolean,String)->Unit){
-    var name by remember{mutableStateOf("")};var broken by remember{mutableStateOf(false)};var desc by remember{mutableStateOf("")}
-    FormDialog("Новое оборудование",onDismiss,{Field("Наименование",name,{name=it});Row(verticalAlignment=Alignment.CenterVertically){Checkbox(broken,{broken=it});Text("Неисправно",color=Ink,fontSize=12.sp)};Field("Описание",desc,{desc=it},multiline=true)},
-        {onSave(name,broken,desc)},name.isNotBlank())
+private fun EquipmentDialog(initial: Equipment?, onDismiss:()->Unit, onSave:(String,Boolean,String)->Unit) {
+    var name by remember(initial?.id) { mutableStateOf(initial?.name ?: "") }
+    var broken by remember(initial?.id) { mutableStateOf(initial?.isBroken ?: false) }
+    var desc by remember(initial?.id) { mutableStateOf(initial?.description ?: "") }
+    FormDialog(
+        if (initial == null) "Новое оборудование" else "Редактирование оборудования",
+        onDismiss,
+        {
+            Field("Наименование", name, { name = it })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(broken, { broken = it })
+                Text("Неисправно", color = Ink, fontSize = 12.sp)
+            }
+            Field("Описание", desc, { desc = it }, multiline = true)
+            if (initial?.isBooked == true) {
+                Text("Оборудование сейчас выдано. Изменение его названия и описания не закроет бронирование.", color = Muted, fontSize = 10.sp)
+            }
+        },
+        { onSave(name, broken, desc) },
+        name.isNotBlank()
+    )
 }
 @Composable
 private fun BookingDialog(
