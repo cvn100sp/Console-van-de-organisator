@@ -34,6 +34,7 @@ actual object InventoryStorage {
                 s.execute("""CREATE TABLE IF NOT EXISTS shift_positions(id INTEGER PRIMARY KEY AUTOINCREMENT,shift_id INTEGER NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,task_id INTEGER NOT NULL REFERENCES tasks(id),required_count INTEGER NOT NULL DEFAULT 1 CHECK(required_count>0),UNIQUE(shift_id,task_id))""")
                 s.execute("""CREATE TABLE IF NOT EXISTS shift_assignments(id INTEGER PRIMARY KEY AUTOINCREMENT,shift_id INTEGER NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,position_id INTEGER NOT NULL REFERENCES shift_positions(id) ON DELETE CASCADE,volunteer_id INTEGER NOT NULL REFERENCES volunteers(id),start_at TEXT NOT NULL,end_at TEXT NOT NULL,UNIQUE(position_id,volunteer_id))""")
                 s.execute("""CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY AUTOINCREMENT,resource_type TEXT NOT NULL CHECK(resource_type IN('venue','room','equipment')),resource_id INTEGER NOT NULL,start_at TEXT NOT NULL,end_at TEXT NOT NULL,organizer_id INTEGER NOT NULL REFERENCES organizers(id),comment TEXT NOT NULL DEFAULT '',closed_at TEXT,CHECK(start_at<end_at))""")
+                s.execute("""CREATE TABLE IF NOT EXISTS responsible_settings(person_type TEXT NOT NULL CHECK(person_type IN('employee','volunteer')),person_id INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN(0,1)),PRIMARY KEY(person_type,person_id))""")
                 s.execute("""CREATE TABLE IF NOT EXISTS help_work_types(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE)""")
                 s.execute("""CREATE TABLE IF NOT EXISTS help_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,created_at TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN('Новая','Назначена','В работе','Ожидает','Выполнена','Отменена')),work_type_id INTEGER NOT NULL REFERENCES help_work_types(id),venue_id INTEGER NOT NULL REFERENCES venues(id),room_id INTEGER REFERENCES rooms(id),due_at TEXT NOT NULL,is_urgent INTEGER NOT NULL DEFAULT 0,responsible_type TEXT CHECK(responsible_type IN('employee','volunteer')),responsible_id INTEGER,description TEXT NOT NULL DEFAULT '',completed_at TEXT,CHECK((responsible_type IS NULL AND responsible_id IS NULL) OR (responsible_type IS NOT NULL AND responsible_id IS NOT NULL)))""")
                 s.execute("""CREATE TABLE IF NOT EXISTS found_items(id INTEGER PRIMARY KEY AUTOINCREMENT,found_at TEXT NOT NULL,name TEXT NOT NULL,room_id INTEGER REFERENCES rooms(id),description TEXT NOT NULL DEFAULT '',status TEXT NOT NULL CHECK(status IN('На хранении','Возвращена владельцу')),returned_at TEXT,returned_to TEXT NOT NULL DEFAULT '',CHECK((status='На хранении' AND returned_at IS NULL AND returned_to='') OR (status='Возвращена владельцу' AND returned_at IS NOT NULL AND returned_to<>'')))""")
@@ -49,6 +50,11 @@ actual object InventoryStorage {
             if (venues().isEmpty()) seed()
             update("INSERT OR REPLACE INTO inventory_meta(key,value) VALUES('relational_seed_v1','1')")
         }
+        // Existing employees and volunteers remain selectable after upgrading older databases.
+        update("""INSERT OR IGNORE INTO responsible_settings(person_type,person_id,enabled)
+            SELECT 'employee',id,1 FROM employees
+            UNION ALL
+            SELECT 'volunteer',id,1 FROM volunteers""")
     }
 
     actual fun databasePath() = file.absolutePath
@@ -85,10 +91,38 @@ actual object InventoryStorage {
     }
     private fun addPerson(table:String,name:String,phone:String,comment:String) {
         require(table in setOf("organizers","employees","volunteers")); required(name)
-        insert("INSERT INTO $table(name,phone,comment) VALUES(?,?,?)",name.trim(),phone.trim(),comment.trim())
+        val id = insert("INSERT INTO $table(name,phone,comment) VALUES(?,?,?)",name.trim(),phone.trim(),comment.trim())
+        if (table == "employees" || table == "volunteers") {
+            val type = if (table == "employees") "employee" else "volunteer"
+            update("INSERT OR REPLACE INTO responsible_settings(person_type,person_id,enabled) VALUES(?,?,1)",type,id)
+        }
     }
-    actual fun responsibleOptions() = query("""SELECT id,'employee' type,name,phone FROM employees UNION ALL SELECT id,'volunteer' type,name,phone FROM volunteers ORDER BY name""") {
-        ResponsibleOption(n("id"),t("type"),t("name"),t("phone"))
+    actual fun responsibleOptions() = query("""
+        SELECT e.id,'employee' type,e.name,e.phone
+        FROM employees e JOIN responsible_settings s ON s.person_type='employee' AND s.person_id=e.id
+        WHERE s.enabled=1
+        UNION ALL
+        SELECT v.id,'volunteer' type,v.name,v.phone
+        FROM volunteers v JOIN responsible_settings s ON s.person_type='volunteer' AND s.person_id=v.id
+        WHERE s.enabled=1
+        ORDER BY name
+    """.trimIndent()) {
+        ResponsibleOption(n("id"),t("type"),t("name"),t("phone"),true)
+    }
+    actual fun responsibleDirectory() = query("""
+        SELECT e.id,'employee' type,e.name,e.phone,COALESCE(s.enabled,1) enabled
+        FROM employees e LEFT JOIN responsible_settings s ON s.person_type='employee' AND s.person_id=e.id
+        UNION ALL
+        SELECT v.id,'volunteer' type,v.name,v.phone,COALESCE(s.enabled,1) enabled
+        FROM volunteers v LEFT JOIN responsible_settings s ON s.person_type='volunteer' AND s.person_id=v.id
+        ORDER BY name
+    """.trimIndent()) {
+        ResponsibleOption(n("id"),t("type"),t("name"),t("phone"),i("enabled") != 0)
+    }
+    actual fun setResponsibleEnabled(type:String,id:Long,enabled:Boolean) {
+        val table = when(type) { "employee" -> "employees"; "volunteer" -> "volunteers"; else -> error("Неизвестный тип ответственного") }
+        require(scalar("SELECT COUNT(*) FROM $table WHERE id=?",id)==1L) { "Ответственный не найден" }
+        update("INSERT OR REPLACE INTO responsible_settings(person_type,person_id,enabled) VALUES(?,?,?)",type,id,enabled.bit())
     }
 
     actual fun tasks() = query("SELECT id,name,description FROM tasks ORDER BY name") { Task(n("id"),t("name"),t("description")) }
