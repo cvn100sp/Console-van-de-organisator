@@ -28,7 +28,7 @@ jobs:
           cache: gradle
 
       - name: Build installer
-        run: .\gradlew.bat :app:packageExe
+        run: .\gradlew.bat :app:packageExe --no-daemon
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
