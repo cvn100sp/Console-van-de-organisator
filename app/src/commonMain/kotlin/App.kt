@@ -342,7 +342,7 @@ private fun BookingsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
             StatTile("Активные", bookings.count { it.closedAt == null }.toString(), Green, Modifier.weight(1f))
             StatTile("Закрытые", bookings.count { it.closedAt != null }.toString(), Muted, Modifier.weight(1f))
         }
-        Panel("Журнал бронирований", "Пересечения одного ресурса запрещены. Неисправное оборудование нельзя выдать.") {
+        Panel("Журнал бронирований", "Пересечения ресурса и связанной площадки/помещения запрещены. Неисправное оборудование нельзя выдать.") {
             PrimaryButton("+ Новое бронирование") { add = true }
             if (bookings.isEmpty()) EmptyState("Бронирований пока нет")
             bookings.forEach { item ->
@@ -633,7 +633,7 @@ private fun SettingsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
             InfoLine("Сохранение","Автоматически при добавлении или изменении записи")
         }
         Panel("Контроль целостности"){
-            InfoLine("Бронирования","Пересечения одного ресурса блокируются")
+            InfoLine("Бронирования","Пересечения ресурса и связанной площадки/помещения блокируются")
             InfoLine("Оборудование","Неисправные единицы нельзя забронировать")
             InfoLine("Назначения","Волонтёр не может работать в пересекающихся сменах")
             InfoLine("Статусы","Фиксированные списки для заявок и бюро находок")

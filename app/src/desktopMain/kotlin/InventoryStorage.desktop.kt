@@ -220,14 +220,46 @@ actual object InventoryStorage {
         require(resourceType in setOf("venue","room","equipment")) { "Неизвестный тип ресурса" }
         interval(startAt,endAt)
         val table=when(resourceType){"venue"->"venues";"room"->"rooms";else->"equipment"}
-        require(scalar("SELECT COUNT(*) FROM $table WHERE id=?",resourceId)==1L) { "Ресурс не найден" }
-        require(scalar("SELECT COUNT(*) FROM organizers WHERE id=?",organizerId)==1L) { "Выберите организатора" }
-        if(resourceType=="equipment") require(scalar("SELECT is_broken FROM equipment WHERE id=?",resourceId)==0L) { "Неисправное оборудование нельзя бронировать" }
         return tx { db ->
-            require(scalar(db,"SELECT COUNT(*) FROM bookings WHERE resource_type=? AND resource_id=? AND closed_at IS NULL AND start_at<? AND end_at>?",resourceType,resourceId,endAt,startAt)==0L) {
-                "Конфликт: ресурс уже забронирован на это время"
+            require(scalar(db,"SELECT COUNT(*) FROM $table WHERE id=?",resourceId)==1L) { "Ресурс не найден" }
+            require(scalar(db,"SELECT COUNT(*) FROM organizers WHERE id=?",organizerId)==1L) { "Выберите организатора" }
+            if(resourceType=="equipment") {
+                require(scalar(db,"SELECT is_broken FROM equipment WHERE id=?",resourceId)==0L) {
+                    "Неисправное оборудование нельзя бронировать"
+                }
             }
-            insert(db,"INSERT INTO bookings(resource_type,resource_id,start_at,end_at,organizer_id,comment) VALUES(?,?,?,?,?,?)",resourceType,resourceId,startAt,endAt,organizerId,comment.trim())
+
+            // A venue and each of its rooms share the same time-availability constraint.
+            // Equipment remains independent and conflicts only with itself.
+            val conflicts=scalar(db,"""
+                SELECT COUNT(*)
+                FROM bookings b
+                WHERE b.closed_at IS NULL
+                  AND b.start_at < ?
+                  AND b.end_at > ?
+                  AND (
+                    (b.resource_type=? AND b.resource_id=?)
+                    OR (
+                      ?='venue' AND b.resource_type='room'
+                      AND EXISTS (
+                        SELECT 1 FROM rooms r
+                        WHERE r.id=b.resource_id AND r.venue_id=?
+                      )
+                    )
+                    OR (
+                      ?='room' AND b.resource_type='venue'
+                      AND b.resource_id=(SELECT venue_id FROM rooms WHERE id=?)
+                    )
+                  )
+            """.trimIndent(),endAt,startAt,resourceType,resourceId,resourceType,resourceId,resourceType,resourceId)
+            val conflictMessage=when(resourceType) {
+                "venue" -> "Конфликт: площадка или одно из её помещений уже забронировано на это время"
+                "room" -> "Конфликт: помещение или вся площадка уже забронированы на это время"
+                else -> "Конфликт: оборудование уже забронировано на это время"
+            }
+            require(conflicts==0L) { conflictMessage }
+            insert(db,"INSERT INTO bookings(resource_type,resource_id,start_at,end_at,organizer_id,comment) VALUES(?,?,?,?,?,?)",
+                resourceType,resourceId,startAt,endAt,organizerId,comment.trim())
         }
     }
     actual fun closeBooking(id:Long) { update("UPDATE bookings SET closed_at=? WHERE id=? AND closed_at IS NULL",now(),id) }
