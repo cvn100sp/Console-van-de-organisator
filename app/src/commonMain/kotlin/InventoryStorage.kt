@@ -117,11 +117,13 @@ expect object InventoryStorage {
 
     fun venues(): List<Venue>
     fun addVenue(name: String, description: String): Long
+    fun updateVenue(id: Long, name: String, description: String)
     fun rooms(): List<Room>
     fun addRoom(venueId: Long, name: String, description: String): Long
     fun updateRoom(id: Long, venueId: Long, name: String, description: String)
     fun equipment(): List<Equipment>
     fun addEquipment(name: String, isBroken: Boolean, description: String)
+    fun updateEquipment(id: Long, name: String, isBroken: Boolean, description: String)
     fun setEquipmentBroken(id: Long, isBroken: Boolean)
 
     fun organizers(): List<Person>
