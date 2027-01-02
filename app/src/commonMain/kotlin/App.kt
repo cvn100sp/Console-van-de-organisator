@@ -151,7 +151,7 @@ private fun DashboardScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
                 PrimaryButton("+ Новая заявка") { addRequestDialog = true }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IdDropdown("Площадка", venueFilter, venues.map { it.id to it.name }, { venueFilter = it }, true, Modifier.weight(1f))
+                IdDropdown("Площадка", venueFilter, venues.map { it.id to it.name }, { venueFilter = it; roomFilter = null }, true, Modifier.weight(1f))
                 IdDropdown("Помещение", roomFilter, rooms.filter { venueFilter == null || it.venueId == venueFilter }.map { it.id to it.name },
                     { roomFilter = it }, true, Modifier.weight(1f))
                 TextDropdown("Ответственный", responsibleFilter,
@@ -216,12 +216,15 @@ private fun DashboardScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
 private fun ResourcesScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
     var tab by remember { mutableStateOf("Площадки") }
     var add by remember { mutableStateOf(false) }
+    var selectedVenueFilter by remember { mutableStateOf<Long?>(null) }
+    var editingRoomId by remember { mutableStateOf<Long?>(null) }
     val venues = remember(refresh) { InventoryStorage.venues() }
     val rooms = remember(refresh) { InventoryStorage.rooms() }
     val equipment = remember(refresh) { InventoryStorage.equipment() }
+    val visibleRooms = rooms.filter { selectedVenueFilter == null || it.venueId == selectedVenueFilter }
     Screen {
-        PageHeader("Ресурсы", "Площадки, связанные с ними помещения и оборудование")
-        Panel("Справочники", "Для помещения обязательно выбирается площадка") {
+        PageHeader("Ресурсы", "Иерархия площадок и помещений, а также оборудование")
+        Panel("Справочники", "Каждое помещение связано с одной площадкой. Связь можно изменить в карточке помещения.") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Tabs(listOf("Площадки", "Помещения", "Оборудование"), tab, { tab = it })
                 Spacer(Modifier.weight(1f))
@@ -230,11 +233,43 @@ private fun ResourcesScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
             when (tab) {
                 "Площадки" -> {
                     if (venues.isEmpty()) EmptyState("Площадок пока нет")
-                    venues.forEach { RecordCard(it.name, it.description, "Площадка", Workspace) }
+                    venues.forEach { venue ->
+                        val roomCount = rooms.count { it.venueId == venue.id }
+                        RecordCard(
+                            venue.name,
+                            venue.description,
+                            "$roomCount помещений",
+                            Workspace,
+                            trailing = {
+                                TextButton(onClick = {
+                                    selectedVenueFilter = venue.id
+                                    tab = "Помещения"
+                                }) { Text("Помещения") }
+                            }
+                        )
+                    }
                 }
                 "Помещения" -> {
-                    if (rooms.isEmpty()) EmptyState("Помещений пока нет")
-                    rooms.forEach { RecordCard(it.name, it.description, "Площадка: " + it.venueName, Workspace) }
+                    PairDropdown(
+                        "Площадка",
+                        selectedVenueFilter?.toString() ?: "all",
+                        listOf("all" to "Все площадки") + venues.map { it.id.toString() to it.name },
+                        onSelected = { selectedVenueFilter = it.toLongOrNull() }
+                    )
+                    if (visibleRooms.isEmpty()) {
+                        EmptyState(if (selectedVenueFilter == null) "Помещений пока нет" else "У этой площадки пока нет помещений")
+                    }
+                    visibleRooms.forEach { room ->
+                        RecordCard(
+                            room.name,
+                            room.description,
+                            "Площадка: " + room.venueName,
+                            Workspace,
+                            trailing = {
+                                TextButton(onClick = { editingRoomId = room.id }) { Text("Изменить") }
+                            }
+                        )
+                    }
                 }
                 else -> {
                     if (equipment.isEmpty()) EmptyState("Оборудования пока нет")
@@ -253,9 +288,25 @@ private fun ResourcesScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
         }
     }
     if (add) when (tab) {
-        "Площадки" -> VenueDialog({ add = false }) { n, d -> runAction { InventoryStorage.addVenue(n, d); add = false } }
-        "Помещения" -> RoomDialog(venues, { add = false }) { v, n, d -> runAction { InventoryStorage.addRoom(v, n, d); add = false } }
-        else -> EquipmentDialog({ add = false }) { n, b, d -> runAction { InventoryStorage.addEquipment(n, b, d); add = false } }
+        "Площадки" -> VenueDialog({ add = false }) { n, d ->
+            runAction { InventoryStorage.addVenue(n, d); add = false }
+        }
+        "Помещения" -> RoomDialog(null, venues, selectedVenueFilter, { add = false }) { venueId, n, d ->
+            runAction { InventoryStorage.addRoom(venueId, n, d); add = false }
+        }
+        else -> EquipmentDialog({ add = false }) { n, b, d ->
+            runAction { InventoryStorage.addEquipment(n, b, d); add = false }
+        }
+    }
+    val editingRoom = rooms.firstOrNull { it.id == editingRoomId }
+    if (editingRoom != null) {
+        RoomDialog(editingRoom, venues, editingRoom.venueId, { editingRoomId = null }) { venueId, n, d ->
+            runAction {
+                InventoryStorage.updateRoom(editingRoom.id, venueId, n, d)
+                selectedVenueFilter = venueId
+                editingRoomId = null
+            }
+        }
     }
 }
 
@@ -263,6 +314,8 @@ private fun ResourcesScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
 private fun BookingsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
     var add by remember { mutableStateOf(false) }
     val bookings = remember(refresh) { InventoryStorage.bookings() }
+    val venues = remember(refresh) { InventoryStorage.venues() }
+    val rooms = remember(refresh) { InventoryStorage.rooms() }
     Screen {
         PageHeader("Бронирования", "Выдача ресурсов на временной интервал и отметка возврата")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -275,7 +328,7 @@ private fun BookingsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
             if (bookings.isEmpty()) EmptyState("Бронирований пока нет")
             bookings.forEach { item ->
                 RecordCard(item.resourceName, item.resourceTypeLabel + " · " + item.startAt + " — " + item.endAt,
-                    "Получатель: " + item.organizerName + " · " + item.comment,
+                    (if (item.resourceType == "room") "Площадка: " + item.venueName + " · " else "") + "Получатель: " + item.organizerName + " · " + item.comment,
                     if (item.closedAt == null) NewYellow else Workspace,
                     trailing = {
                         if (item.closedAt == null) TextButton(onClick = { runAction { InventoryStorage.closeBooking(item.id) } }) {
@@ -285,7 +338,7 @@ private fun BookingsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
             }
         }
     }
-    if (add) BookingDialog({ add = false }) { type, id, start, end, org, comment ->
+    if (add) BookingDialog(venues, rooms, { add = false }) { type, id, start, end, org, comment ->
         runAction { InventoryStorage.addBooking(type, id, start, end, org, comment); add = false }
     }
 }
@@ -487,14 +540,14 @@ private fun ReportsScreen(refresh:Int) {
     val venueName=venues.firstOrNull{it.id==venue}?.name
     val roomName=rooms.firstOrNull{it.id==room}?.name
     val filteredBookings=bookings.filter{
-        (venue==null||it.venueName==venueName)&&(room==null||it.roomName==roomName)&&
+        (venue==null || (it.resourceType == "venue" && it.resourceId == venue) || (it.resourceType == "room" && it.venueName == venueName)) && (room==null || (it.resourceType == "room" && it.resourceId == room)) &&
             (from.isBlank()||it.startAt>=from)&&(to.isBlank()||it.startAt<=to+" 23:59")
     }
     val filteredEquipment=when(equipmentFilter){"Только неисправное"->equipment.filter{it.isBroken};"Только невозвращённое"->equipment.filter{it.isBooked};else->equipment}
     Screen {
         PageHeader("Отчёты","Операционные списки и фильтры для контроля мероприятия")
         Panel("Незаполненные позиции","Можно перейти к назначению волонтёров") {
-            IdDropdown("Площадка",venue,venues.map{it.id to it.name},{venue=it},true)
+            IdDropdown("Площадка",venue,venues.map{it.id to it.name},{venue=it;room=null},true)
             val list=unfilled.filter{venue==null||it.venueName==venueName}
             if(list.isEmpty()) EmptyState("Незаполненных позиций нет")
             list.forEach{item->RecordCard(item.taskName+" · "+item.shiftName,item.venueName+" / "+item.roomName,
@@ -576,10 +629,27 @@ private fun VenueDialog(onDismiss:()->Unit,onSave:(String,String)->Unit){
         {onSave(name,desc)},name.isNotBlank())
 }
 @Composable
-private fun RoomDialog(venues:List<Venue>,onDismiss:()->Unit,onSave:(Long,String,String)->Unit){
-    var name by remember{mutableStateOf("")};var desc by remember{mutableStateOf("")};var venue by remember{mutableStateOf(venues.firstOrNull()?.id)}
-    FormDialog("Новое помещение",onDismiss,{IdDropdown("Площадка",venue,venues.map{it.id to it.name},{venue=it});Field("Наименование",name,{name=it});Field("Описание",desc,{desc=it},multiline=true)},
-        {if(venue!=null)onSave(venue!!,name,desc)},name.isNotBlank()&&venue!=null)
+private fun RoomDialog(
+    initial: Room?,
+    venues: List<Venue>,
+    presetVenueId: Long?,
+    onDismiss: () -> Unit,
+    onSave: (Long, String, String) -> Unit
+) {
+    var name by remember(initial?.id) { mutableStateOf(initial?.name ?: "") }
+    var desc by remember(initial?.id) { mutableStateOf(initial?.description ?: "") }
+    var venue by remember(initial?.id) { mutableStateOf(initial?.venueId ?: presetVenueId ?: venues.firstOrNull()?.id) }
+    FormDialog(
+        if (initial == null) "Новое помещение" else "Редактирование помещения",
+        onDismiss,
+        {
+            IdDropdown("Площадка", venue, venues.map { it.id to it.name }, { venue = it })
+            Field("Наименование", name, { name = it })
+            Field("Описание", desc, { desc = it }, multiline = true)
+        },
+        { if (venue != null) onSave(venue!!, name, desc) },
+        name.isNotBlank() && venue != null
+    )
 }
 @Composable
 private fun EquipmentDialog(onDismiss:()->Unit,onSave:(String,Boolean,String)->Unit){
@@ -588,26 +658,45 @@ private fun EquipmentDialog(onDismiss:()->Unit,onSave:(String,Boolean,String)->U
         {onSave(name,broken,desc)},name.isNotBlank())
 }
 @Composable
-private fun BookingDialog(onDismiss:()->Unit,onSave:(String,Long,String,String,Long,String)->Unit){
-    var type by remember{mutableStateOf("Помещение")};var resource by remember{mutableStateOf<Long?>(null)}
-    var organiser by remember{mutableStateOf(InventoryStorage.organizers().firstOrNull()?.id)}
-    var start by remember{mutableStateOf("")};var end by remember{mutableStateOf("")};var comment by remember{mutableStateOf("")}
-    val resources=when(type){
-        "Площадка"->InventoryStorage.venues().map{it.id to it.name}
-        "Оборудование"->InventoryStorage.equipment().filter{!it.isBroken}.map{it.id to it.name}
-        else->InventoryStorage.rooms().map{it.id to it.name+" · "+it.venueName}
+private fun BookingDialog(
+    venues: List<Venue>,
+    rooms: List<Room>,
+    onDismiss: () -> Unit,
+    onSave: (String, Long, String, String, Long, String) -> Unit
+) {
+    var type by remember { mutableStateOf("Помещение") }
+    var resource by remember { mutableStateOf<Long?>(null) }
+    var venue by remember { mutableStateOf(venues.firstOrNull()?.id) }
+    var organiser by remember { mutableStateOf(InventoryStorage.organizers().firstOrNull()?.id) }
+    var start by remember { mutableStateOf("") }
+    var end by remember { mutableStateOf("") }
+    var comment by remember { mutableStateOf("") }
+    val resources = when (type) {
+        "Площадка" -> venues.map { it.id to it.name }
+        "Оборудование" -> InventoryStorage.equipment().filter { !it.isBroken }.map { it.id to it.name }
+        else -> rooms.filter { it.venueId == venue }.map { it.id to it.name }
     }
-    val organisers=InventoryStorage.organizers()
-    FormDialog("Новое бронирование",onDismiss,{
-        TextDropdown("Что бронируется",type,listOf("Площадка","Помещение","Оборудование")){type=it;resource=null}
-        IdDropdown("Ресурс",resource,resources,{resource=it})
-        IdDropdown("Получатель",organiser,organisers.map{it.id to it.name},{organiser=it})
-        Field("Дата и время выдачи",start,{start=it},placeholder="2027-01-03 09:00")
-        Field("Дата и время окончания",end,{end=it},placeholder="2027-01-03 12:00")
-        Field("Комментарий",comment,{comment=it},multiline=true)
-        Text("Формат: ГГГГ-ММ-ДД ЧЧ:ММ",color=Muted,fontSize=10.sp)
-    },{if(resource!=null&&organiser!=null)onSave(when(type){"Площадка"->"venue";"Помещение"->"room";else->"equipment"},resource!!,start,end,organiser!!,comment)},
-        resource!=null&&organiser!=null&&start.isNotBlank()&&end.isNotBlank())
+    val organisers = InventoryStorage.organizers()
+    FormDialog("Новое бронирование", onDismiss, {
+        TextDropdown("Что бронируется", type, listOf("Площадка", "Помещение", "Оборудование")) {
+            type = it
+            resource = null
+        }
+        if (type == "Помещение") {
+            IdDropdown("Площадка", venue, venues.map { it.id to it.name }, { venue = it; resource = null })
+        }
+        IdDropdown(if (type == "Помещение") "Помещение" else "Ресурс", resource, resources, { resource = it })
+        IdDropdown("Получатель", organiser, organisers.map { it.id to it.name }, { organiser = it })
+        Field("Дата и время выдачи", start, { start = it }, placeholder = "2027-01-03 09:00")
+        Field("Дата и время окончания", end, { end = it }, placeholder = "2027-01-03 12:00")
+        Field("Комментарий", comment, { comment = it }, multiline = true)
+        Text("Формат: ГГГГ-ММ-ДД ЧЧ:ММ", color = Muted, fontSize = 10.sp)
+    }, {
+        if (resource != null && organiser != null) onSave(
+            when (type) { "Площадка" -> "venue"; "Помещение" -> "room"; else -> "equipment" },
+            resource!!, start, end, organiser!!, comment
+        )
+    }, resource != null && organiser != null && start.isNotBlank() && end.isNotBlank())
 }
 @Composable
 private fun PersonDialog(title:String,onDismiss:()->Unit,onSave:(String,String,String)->Unit){
