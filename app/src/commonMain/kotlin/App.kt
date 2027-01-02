@@ -390,7 +390,7 @@ private fun RequestsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
                             when { item.status=="Выполнена" -> Mint; item.isUrgent -> UrgentRed; item.isOverdue -> OverdueOrange; else -> Workspace },
                             trailing = {
                                 TextButton(onClick = { editingHelpRequestId = item.id }) { Text("Изменить") }
-                                TextDropdown("Статус", item.status, HelpStatuses) { status ->
+                                TextDropdown("Статус", item.status, HelpStatuses, modifier = Modifier.width(170.dp)) { status ->
                                     runAction { InventoryStorage.updateHelpRequestStatus(item.id,status) }
                                 }
                             })
