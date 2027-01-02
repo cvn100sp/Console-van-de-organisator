@@ -706,9 +706,19 @@ private fun IdDropdown(label:String,selected:Long?,options:List<Pair<Long,String
     var expanded by remember{mutableStateOf(false)}
     val value=options.firstOrNull{it.first==selected}?.second?:if(allowNone)"Не выбрано" else ""
     Box(modifier.fillMaxWidth()){
-        OutlinedTextField(value,{},label={Text(label)},readOnly=true,trailingIcon={Text("▾",color=Forest)},
-            modifier=Modifier.fillMaxWidth().clickable{expanded=true},singleLine=true)
-        DropdownMenu(expanded,{expanded=false}){
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            label = { Text(label) },
+            readOnly = true,
+            trailingIcon = { Text("▾", color = Forest) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        // Overlay the read-only text field: its internal pointer handling may consume taps
+        // before a clickable modifier attached directly to the TextField is invoked.
+        Box(Modifier.matchParentSize().clickable { expanded = true })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if(allowNone)DropdownMenuItem(text={Text("Не выбрано")},onClick={onSelected(null);expanded=false})
             options.forEach{op->DropdownMenuItem(text={Text(op.second)},onClick={onSelected(op.first);expanded=false})}
         }
@@ -723,9 +733,18 @@ private fun PairDropdown(label:String,selected:String,options:List<Pair<String,S
     var expanded by remember{mutableStateOf(false)}
     val shown=options.firstOrNull{it.first==selected}?.second?:selected
     Box(modifier.fillMaxWidth()){
-        OutlinedTextField(shown,{},label={Text(label)},readOnly=true,trailingIcon={Text("▾",color=Forest)},
-            modifier=Modifier.fillMaxWidth().clickable{expanded=true},singleLine=true)
-        DropdownMenu(expanded,{expanded=false}){
+        OutlinedTextField(
+            value = shown,
+            onValueChange = {},
+            label = { Text(label) },
+            readOnly = true,
+            trailingIcon = { Text("▾", color = Forest) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        // The overlay makes the entire field (including its text area) open the menu.
+        Box(Modifier.matchParentSize().clickable { expanded = true })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach{op->DropdownMenuItem(text={Text(op.second)},onClick={onSelected(op.first);expanded=false})}
         }
     }
