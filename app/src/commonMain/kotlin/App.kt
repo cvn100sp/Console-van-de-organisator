@@ -679,7 +679,7 @@ private fun HelpRequestDialog(initial:HelpRequest?,types:List<Task>,venues:List<
         IdDropdown("Помещение",room,rooms.filter{it.venueId==venue}.map{it.id to it.name},{room=it},true)
         Field("Ожидаемая дата выполнения",due,{due=it},placeholder="2027-01-03 16:00")
         Row(verticalAlignment=Alignment.CenterVertically){Checkbox(urgent,{urgent=it});Text("Срочная заявка",color=Ink,fontSize=12.sp)}
-        PairDropdown("Ответственный",personKey,listOf("none" to "Не назначен")+selectableResponsible.map{(it.type+":"+it.id) to (it.name+" · "+if(it.type=="employee")"сотрудник" else "волонтёр"+if(!it.isEnabled)" · отключён" else "")},onSelected = { personKey = it })
+        PairDropdown("Ответственный",personKey,listOf("none" to "Не назначен")+selectableResponsible.map{(it.type+":"+it.id) to (it.name+" · "+(if(it.type=="employee")"сотрудник" else "волонтёр")+(if(!it.isEnabled)" · отключён" else ""))},onSelected = { personKey = it })
         Text("Телефон ответственного: "+(person?.phone?: "не указан"),color=Muted,fontSize=11.sp)
         Field("Описание",description,{description=it},multiline=true)
     },{if(work!=null&&venue!=null)onSave(HelpRequestInput(created,status,work!!,venue!!,room,due,urgent,person?.type,person?.id,description))},
