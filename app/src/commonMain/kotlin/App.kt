@@ -46,12 +46,14 @@ private var editingHelpRequestId by mutableStateOf<Long?>(null)
 fun App() {
     var refresh by remember { mutableIntStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorTitle by remember { mutableStateOf("Не удалось выполнить операцию") }
     fun runAction(action: () -> Unit) {
         try {
             action()
             refresh++
         } catch (error: Exception) {
             errorMessage = error.message ?: "Не удалось выполнить операцию"
+            errorTitle = if (errorMessage!!.startsWith("Конфликт:")) "Конфликт бронирования" else "Не удалось выполнить операцию"
         }
     }
 
@@ -108,7 +110,7 @@ fun App() {
         }
         if (errorMessage != null) {
             AlertDialog(onDismissRequest = { errorMessage = null },
-                title = { Text("Не удалось сохранить") },
+                title = { Text(errorTitle, color = if (errorTitle == "Конфликт бронирования") Amber else Ink) },
                 text = { Text(errorMessage ?: "") },
                 confirmButton = { TextButton(onClick = { errorMessage = null }) { Text("Понятно") } })
         }
