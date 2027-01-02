@@ -6,11 +6,11 @@ import androidx.compose.ui.window.application
 fun main() {
     InventoryStorage.initialize()
     application {
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "Console van de organisator"
-    ) {
-        App()
-    }
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = "Console van de organisator"
+        ) {
+            App()
+        }
     }
 }

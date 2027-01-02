@@ -515,7 +515,7 @@ private fun PersistentRecordList(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text("Записей: \${records.size}", color = Muted, fontSize = 10.sp)
+        Text("Записей: " + records.size, color = Muted, fontSize = 10.sp)
         Button(
             onClick = { showDialog = true },
             shape = RoundedCornerShape(9.dp),

@@ -126,7 +126,7 @@ actual object InventoryStorage {
                 statement.setString(6, record.colorKey)
                 statement.setLong(7, record.id)
                 check(statement.executeUpdate() == 1) {
-                    "Запись \${record.id} не найдена"
+                    "Запись " + record.id + " не найдена"
                 }
             }
         }
@@ -147,7 +147,7 @@ actual object InventoryStorage {
     actual fun databasePath(): String = databaseFile.absolutePath
 
     private fun openConnection(): Connection =
-        DriverManager.getConnection("jdbc:sqlite:\${databaseFile.absolutePath}").apply {
+        DriverManager.getConnection("jdbc:sqlite:" + databaseFile.absolutePath).apply {
             createStatement().use { statement ->
                 statement.execute("PRAGMA foreign_keys = ON")
                 statement.execute("PRAGMA busy_timeout = 5000")
