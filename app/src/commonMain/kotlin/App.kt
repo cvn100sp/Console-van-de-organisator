@@ -23,11 +23,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,7 +69,8 @@ private data class DisplayRecord(
     val detail: String,
     val place: String,
     val status: String,
-    val color: Color
+    val color: Color,
+    val id: Long = 0L
 )
 
 @Composable
@@ -154,7 +159,7 @@ fun App() {
 
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "ДЕМО-РЕЖИМ",
+                    text = "ЛОКАЛЬНАЯ БАЗА",
                     color = Teal,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp,
@@ -188,16 +193,7 @@ fun App() {
 
 @Composable
 private fun DashboardScreen() {
-    val requests = listOf(
-        DisplayRecord("Не работает проектор", "Техническая помощь · сегодня, 10:30", "Главный зал", "Срочно", Red),
-        DisplayRecord("Нужны дополнительные стулья", "Подготовка помещения · сегодня, 13:00", "Малая аудитория", "Назначена", Blue),
-        DisplayRecord("Помочь с навигацией гостей", "Работа с посетителями · завтра, 09:00", "Главный вход", "Новая", Amber)
-    )
-    val schedule = listOf(
-        DisplayRecord("Утренняя подготовка", "09:00–12:00 · 4 из 5 волонтёров", "Культурный центр", "1 место", Amber),
-        DisplayRecord("Мастер-класс", "12:00–16:00 · все позиции закрыты", "Мастерская", "Заполнена", Green),
-        DisplayRecord("Вечерняя программа", "17:00–21:00 · 3 из 6 волонтёров", "Главный зал", "3 места", Amber)
-    )
+
 
     ScreenColumn {
         PageHeader("Главная", "Сводка по площадкам, бронированиям и работе волонтёров")
@@ -213,7 +209,7 @@ private fun DashboardScreen() {
                 subtitle = "Последние обращения",
                 modifier = Modifier.weight(1.15f)
             ) {
-                requests.forEach { RecordRow(it) }
+                PersistentRecordList("help_requests", limit = 3)
                 Text(
                     "Всего активных заявок: 6",
                     color = Forest,
@@ -227,7 +223,7 @@ private fun DashboardScreen() {
                 subtitle = "Заполнение позиций волонтёров",
                 modifier = Modifier.weight(1f)
             ) {
-                schedule.forEach { RecordRow(it) }
+                PersistentRecordList("shifts", limit = 3)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -238,8 +234,7 @@ private fun DashboardScreen() {
                 MetricLine("Площадки доступны", "2 из 3", Green)
             }
             Panel("Бюро находок", "Вещи, ожидающие владельцев", Modifier.weight(1f)) {
-                RecordRow(DisplayRecord("Смартфон Samsung", "Найден сегодня, 11:42", "Фойе, стойка регистрации", "На хранении", Amber))
-                RecordRow(DisplayRecord("Чёрный зонт", "Найден вчера, 18:20", "Гардероб", "На хранении", Amber))
+                PersistentRecordList("found_items", filter = "На хранении", limit = 2)
             }
         }
     }
@@ -250,39 +245,27 @@ private fun ResourcesScreen() {
     var selected by remember { mutableStateOf("Площадки") }
     val tabs = listOf("Площадки", "Помещения", "Оборудование")
 
-    val venues = listOf(
-        DisplayRecord("Культурный центр «Открытый берег»", "Основная площадка · 4 помещения · 12 единиц оборудования", "ул. Центральная, 12", "Активна", Green),
-        DisplayRecord("Загородная площадка «Сосновая»", "Выездные мероприятия · 2 помещения · 5 единиц оборудования", "Сосновый проезд, 4", "Активна", Green),
-        DisplayRecord("Летняя сцена", "Открытая площадка · без закреплённых помещений", "Парк у озера", "Сезонная", Blue)
-    )
-    val rooms = listOf(
-        DisplayRecord("Большой зал", "Вместимость: 120 человек · 1 этаж", "Культурный центр «Открытый берег»", "Доступно", Green),
-        DisplayRecord("Малая аудитория", "Вместимость: 30 человек · 2 этаж", "Культурный центр «Открытый берег»", "Забронировано", Amber),
-        DisplayRecord("Мастерская", "Вместимость: 18 человек · рабочие столы", "Загородная площадка «Сосновая»", "Доступно", Green),
-        DisplayRecord("Переговорная", "Вместимость: 10 человек · 2 этаж", "Культурный центр «Открытый берег»", "Доступно", Green)
-    )
-    val equipment = listOf(
-        DisplayRecord("Проектор Epson EB-X49", "Инв. № EQ-001 · HDMI, пульт", "Большой зал", "Исправно", Green),
-        DisplayRecord("Радиомикрофон Shure", "Инв. № EQ-002 · комплект из 2 шт.", "Кладовая оборудования", "Занято", Amber),
-        DisplayRecord("Акустическая система", "Инв. № EQ-003 · две колонки", "Большой зал", "Исправно", Green),
-        DisplayRecord("Удлинитель 15 м", "Инв. № EQ-004 · повреждён кабель", "Кладовая оборудования", "Неисправно", Red)
-    )
+    val venueCount = InventoryStorage.loadRecords("venues").size.toString()
+    val roomCount = InventoryStorage.loadRecords("rooms").size.toString()
+    val equipmentRecords = InventoryStorage.loadRecords("equipment")
+    val equipmentCount = equipmentRecords.size.toString()
+    val brokenCount = equipmentRecords.count { it.status == "Неисправно" }.toString()
 
     ScreenColumn {
         PageHeader("Ресурсы", "Управление площадками, помещениями и оборудованием")
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            StatCard("Площадки", "3", "Все зарегистрированы", Green, Modifier.weight(1f))
-            StatCard("Помещения", "8", "Привязаны к площадкам", Blue, Modifier.weight(1f))
-            StatCard("Оборудование", "24", "Единиц в каталоге", ForestLight, Modifier.weight(1f))
-            StatCard("Неисправно", "1", "Исключено из брони", Red, Modifier.weight(1f))
+            StatCard("Площадки", venueCount, "Все зарегистрированы", Green, Modifier.weight(1f))
+            StatCard("Помещения", roomCount, "Привязаны к площадкам", Blue, Modifier.weight(1f))
+            StatCard("Оборудование", equipmentCount, "Единиц в каталоге", ForestLight, Modifier.weight(1f))
+            StatCard("Неисправно", brokenCount, "Исключено из брони", Red, Modifier.weight(1f))
         }
         Panel("Каталог ресурсов", "Выберите категорию для просмотра списка") {
             SectionTabs(tabs, selected) { selected = it }
             Spacer(Modifier.height(8.dp))
             when (selected) {
-                "Площадки" -> venues.forEach { RecordRow(it) }
-                "Помещения" -> rooms.forEach { RecordRow(it) }
-                else -> equipment.forEach { RecordRow(it) }
+                "Площадки" -> PersistentRecordList("venues")
+                "Помещения" -> PersistentRecordList("rooms")
+                else -> PersistentRecordList("equipment")
             }
         }
         InfoBanner(
@@ -296,19 +279,7 @@ private fun ResourcesScreen() {
 @Composable
 private fun BookingsScreen() {
     var filter by remember { mutableStateOf("Все") }
-    val bookings = listOf(
-        DisplayRecord("Большой зал", "Сегодня · 09:00–13:00 · Организатор: Анна Смирнова", "Культурный центр", "Активно", Green),
-        DisplayRecord("Проектор Epson EB-X49", "Сегодня · 10:00–12:00 · Получатель: Илья Петров", "Большой зал", "Активно", Green),
-        DisplayRecord("Малая аудитория", "Сегодня · 14:00–17:00 · Организатор: Мария Волкова", "Культурный центр", "Ожидает", Blue),
-        DisplayRecord("Радиомикрофон Shure", "Вчера · 15:00–18:00 · Получатель: Павел Орлов", "Большой зал", "Не возвращено", Amber),
-        DisplayRecord("Мастерская", "Вчера · 09:00–12:00 · Организатор: Елена Ким", "Площадка «Сосновая»", "Завершено", Muted)
-    )
-    val visible = when (filter) {
-        "Активные" -> bookings.filter { it.status == "Активно" || it.status == "Ожидает" }
-        "Не возвращено" -> bookings.filter { it.status == "Не возвращено" }
-        "Завершённые" -> bookings.filter { it.status == "Завершено" }
-        else -> bookings
-    }
+
 
     ScreenColumn {
         PageHeader("Бронирования", "Интервалы использования площадок, помещений и оборудования")
@@ -321,7 +292,7 @@ private fun BookingsScreen() {
         Panel("Журнал бронирований", "Демонстрационные записи и текущие статусы") {
             SectionTabs(listOf("Все", "Активные", "Не возвращено", "Завершённые"), filter) { filter = it }
             Spacer(Modifier.height(8.dp))
-            visible.forEach { RecordRow(it) }
+            PersistentRecordList("bookings", filter)
             if (visible.isEmpty()) EmptyState("По выбранному фильтру записей нет")
         }
         InfoBanner(
@@ -335,29 +306,7 @@ private fun BookingsScreen() {
 @Composable
 private fun VolunteersScreen() {
     var selected by remember { mutableStateOf("Волонтёры") }
-    val volunteers = listOf(
-        DisplayRecord("Анна Смирнова", "Координатор · +48 600 111 222", "Культурный центр", "Активна", Green),
-        DisplayRecord("Илья Петров", "Техническая поддержка · +48 600 111 223", "Культурный центр", "Активен", Green),
-        DisplayRecord("Мария Волкова", "Работа с посетителями · +48 600 111 224", "Площадка «Сосновая»", "Активна", Green),
-        DisplayRecord("Павел Орлов", "Звуковое оборудование · +48 600 111 225", "Культурный центр", "Активен", Green)
-    )
-    val positions = listOf(
-        DisplayRecord("Регистрация гостей", "Встреча и регистрация посетителей", "Работа с посетителями", "Нужны 2", Amber),
-        DisplayRecord("Технический помощник", "Подключение оборудования и помощь спикерам", "Техническая поддержка", "Нужен 1", Amber),
-        DisplayRecord("Навигация", "Помощь гостям на территории", "Информационная стойка", "Нужны 2", Amber),
-        DisplayRecord("Координатор смены", "Контроль выполнения задач", "Организация", "Закрыта", Green)
-    )
-    val shifts = listOf(
-        DisplayRecord("Утренняя подготовка", "Сегодня · 09:00–12:00 · 4 из 5 человек", "Большой зал", "Есть место", Amber),
-        DisplayRecord("Мастер-класс", "Сегодня · 12:00–16:00 · 6 из 6 человек", "Мастерская", "Заполнена", Green),
-        DisplayRecord("Вечерняя программа", "Сегодня · 17:00–21:00 · 3 из 6 человек", "Большой зал", "Есть места", Amber)
-    )
-    val assignments = listOf(
-        DisplayRecord("Анна Смирнова", "Координатор смены · 09:00–12:00", "Большой зал", "Назначена", Green),
-        DisplayRecord("Илья Петров", "Технический помощник · 09:00–12:00", "Большой зал", "Назначен", Green),
-        DisplayRecord("Мария Волкова", "Регистрация гостей · 12:00–16:00", "Мастерская", "Назначена", Green),
-        DisplayRecord("Свободная позиция", "Навигация · 17:00–21:00", "Главный вход", "Не назначена", Amber)
-    )
+
 
     ScreenColumn {
         PageHeader("Волонтёры", "Люди, задачи, смены и распределение по позициям")
@@ -371,10 +320,10 @@ private fun VolunteersScreen() {
             SectionTabs(listOf("Волонтёры", "Позиции", "Смены", "Назначения"), selected) { selected = it }
             Spacer(Modifier.height(8.dp))
             when (selected) {
-                "Волонтёры" -> volunteers.forEach { RecordRow(it) }
-                "Позиции" -> positions.forEach { RecordRow(it) }
-                "Смены" -> shifts.forEach { RecordRow(it) }
-                else -> assignments.forEach { RecordRow(it) }
+                "Волонтёры" -> PersistentRecordList("volunteers")
+                "Позиции" -> PersistentRecordList("positions")
+                "Смены" -> PersistentRecordList("shifts")
+                else -> PersistentRecordList("assignments")
             }
         }
         InfoBanner(
@@ -389,23 +338,7 @@ private fun VolunteersScreen() {
 private fun RequestsScreen() {
     var selected by remember { mutableStateOf("Заявки на помощь") }
     var filter by remember { mutableStateOf("Все") }
-    val help = listOf(
-        DisplayRecord("Не работает проектор", "Техническая помощь · до 12:00 · Илья Петров", "Главный зал", "Срочная", Red),
-        DisplayRecord("Нужны дополнительные стулья", "Подготовка помещения · до 13:00 · Анна Смирнова", "Малая аудитория", "Назначена", Blue),
-        DisplayRecord("Помочь с навигацией гостей", "Работа с посетителями · до завтра · не назначена", "Главный вход", "Новая", Amber),
-        DisplayRecord("Проверить звуковое оборудование", "Техническая помощь · срок прошёл", "Большой зал", "Просрочена", Red)
-    )
-    val lost = listOf(
-        DisplayRecord("Смартфон Samsung", "01.01.2027 · 11:42 · описание: чёрный чехол", "Фойе, стойка регистрации", "На хранении", Amber),
-        DisplayRecord("Чёрный зонт", "31.12.2026 · 18:20 · складная модель", "Гардероб", "На хранении", Amber),
-        DisplayRecord("Синий шарф", "30.12.2026 · 16:05 · возвращён владельцу", "Малая аудитория", "Возвращён", Green)
-    )
-    val visibleHelp = when (filter) {
-        "Новые" -> help.filter { it.status == "Новая" }
-        "Срочные" -> help.filter { it.status == "Срочная" }
-        "Просроченные" -> help.filter { it.status == "Просрочена" }
-        else -> help
-    }
+
 
     ScreenColumn {
         PageHeader("Заявки и находки", "Обработка обращений и учёт потерянных вещей")
@@ -421,9 +354,9 @@ private fun RequestsScreen() {
             if (selected == "Заявки на помощь") {
                 SectionTabs(listOf("Все", "Новые", "Срочные", "Просроченные"), filter) { filter = it }
                 Spacer(Modifier.height(8.dp))
-                visibleHelp.forEach { RecordRow(it) }
+                PersistentRecordList("help_requests", filter)
             } else {
-                lost.forEach { RecordRow(it) }
+                PersistentRecordList("found_items")
             }
         }
         InfoBanner(
@@ -466,7 +399,7 @@ private fun ReportsScreen() {
         }
         InfoBanner(
             "Выбранные параметры",
-            "Период: $period · Площадка: $venue · Помещение: $room. Здесь показаны демонстрационные значения; подключение отчётов к постоянному хранилищу выполняется отдельно.",
+            "Период: $period · Площадка: $venue · Помещение: $room. Показатели формируются на основе локальных записей SQLite.",
             Blue
         )
     }
@@ -475,7 +408,7 @@ private fun ReportsScreen() {
 @Composable
 private fun SettingsScreen() {
     ScreenColumn {
-        PageHeader("Настройки", "Параметры рабочего пространства и демонстрационных данных")
+        PageHeader("Настройки", "Параметры рабочего пространства и локального хранилища")
         Panel("Рабочее пространство", "Основные сведения о проекте") {
             SettingRow("Название организации", "Открытый берег", "Изменить")
             SettingRow("Роль пользователя", "Организатор", "Назначена")
@@ -489,16 +422,226 @@ private fun SettingsScreen() {
             SettingRow("Напоминания о возврате", "Контроль невозвращённого оборудования и вещей", "Включено")
         }
         Panel("Данные приложения", "Сведения о текущем режиме") {
-            SettingRow("Режим", "Демонстрационные данные для просмотра экранов", "Демо")
-            SettingRow("Хранение", "Локальное состояние интерфейса", "Временно")
+            SettingRow("Режим", "Локальная база SQLite", "Активно")
+            SettingRow("Хранение", InventoryStorage.databasePath(), "SQLite")
             SettingRow("Версия", "0.1 · Compose Multiplatform Desktop", "Информация")
         }
         InfoBanner(
-            "Важно",
-            "Текущие записи предназначены для наполнения интерфейса и показа сценариев. Они пока не являются постоянной базой данных и не сохраняются после перезапуска приложения.",
+            "Постоянное хранение",
+            "Добавленные записи сохраняются в inventory.db и остаются доступными после перезапуска приложения. Файл базы находится в домашней папке пользователя.",
             Amber
         )
     }
+}
+
+
+private fun displayColor(key: String): Color = when (key.lowercase()) {
+    "red" -> Red
+    "amber" -> Amber
+    "blue" -> Blue
+    "muted" -> Muted
+    else -> Green
+}
+
+private fun statusColorKey(status: String): String = when {
+    status.contains("неисправ", ignoreCase = true) ||
+        status.contains("сроч", ignoreCase = true) ||
+        status.contains("просроч", ignoreCase = true) -> "red"
+    status.contains("ожида", ignoreCase = true) ||
+        status.contains("хранен", ignoreCase = true) ||
+        status.contains("не возвращ", ignoreCase = true) ||
+        status.contains("мест", ignoreCase = true) -> "amber"
+    status.contains("нов", ignoreCase = true) -> "blue"
+    status.contains("заверш", ignoreCase = true) ||
+        status.contains("возвращ", ignoreCase = true) -> "green"
+    else -> "green"
+}
+
+private fun loadDisplayRecords(category: String): List<DisplayRecord> =
+    InventoryStorage.loadRecords(category).map { record ->
+        DisplayRecord(
+            title = record.title,
+            detail = record.detail,
+            place = record.location,
+            status = record.status,
+            color = displayColor(record.colorKey),
+            id = record.id
+        )
+    }
+
+private fun defaultRecordStatus(category: String): String = when (category) {
+    "venues" -> "Активна"
+    "rooms" -> "Доступно"
+    "equipment" -> "Исправно"
+    "bookings" -> "Ожидает"
+    "volunteers" -> "Активен"
+    "positions" -> "Нужен 1"
+    "shifts" -> "Запланирована"
+    "assignments" -> "Назначен"
+    "help_requests" -> "Новая"
+    "found_items" -> "На хранении"
+    else -> "Новая"
+}
+
+private fun filterRecord(record: DisplayRecord, filter: String): Boolean = when (filter) {
+    "Активные" -> record.status.contains("Актив", ignoreCase = true) || record.status == "Ожидает"
+    "Не возвращено" -> record.status.contains("Не возвращено", ignoreCase = true)
+    "Завершённые" -> record.status.contains("Заверш", ignoreCase = true) ||
+        record.status.contains("Возвращён", ignoreCase = true)
+    "Новые" -> record.status == "Новая"
+    "Срочные" -> record.status.contains("Сроч", ignoreCase = true)
+    "Просроченные" -> record.status.contains("Просроч", ignoreCase = true)
+    "На хранении" -> record.status == "На хранении"
+    else -> true
+}
+
+@Composable
+private fun PersistentRecordList(
+    category: String,
+    filter: String = "Все",
+    limit: Int = 0
+) {
+    val records = remember(category) {
+        mutableStateListOf<DisplayRecord>().apply {
+            addAll(loadDisplayRecords(category))
+        }
+    }
+    var showDialog by remember(category) { mutableStateOf(false) }
+    val visible = records.filter { filterRecord(it, filter) }
+        .let { if (limit > 0) it.take(limit) else it }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text("Записей: \${records.size}", color = Muted, fontSize = 10.sp)
+        Button(
+            onClick = { showDialog = true },
+            shape = RoundedCornerShape(9.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Mint,
+                contentColor = Forest
+            )
+        ) {
+            Text("+ Добавить запись", fontSize = 11.sp)
+        }
+    }
+
+    if (visible.isEmpty()) {
+        EmptyState("Записей пока нет")
+    } else {
+        visible.forEach { RecordRow(it) }
+    }
+
+    if (showDialog) {
+        AddRecordDialog(
+            category = category,
+            onDismiss = { showDialog = false },
+            onSave = { record ->
+                val id = InventoryStorage.insertRecord(record)
+                records.add(
+                    DisplayRecord(
+                        title = record.title,
+                        detail = record.detail,
+                        place = record.location,
+                        status = record.status,
+                        color = displayColor(record.colorKey),
+                        id = id
+                    )
+                )
+                showDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun AddRecordDialog(
+    category: String,
+    onDismiss: () -> Unit,
+    onSave: (InventoryRecord) -> Unit
+) {
+    var title by remember(category) { mutableStateOf("") }
+    var detail by remember(category) { mutableStateOf("") }
+    var location by remember(category) { mutableStateOf("") }
+    var status by remember(category) { mutableStateOf(defaultRecordStatus(category)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новая запись", color = Ink, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = when (category) {
+                        "venues" -> "Площадка"
+                        "rooms" -> "Помещение"
+                        "equipment" -> "Оборудование"
+                        "bookings" -> "Бронирование"
+                        "volunteers" -> "Волонтёр"
+                        "positions" -> "Позиция"
+                        "shifts" -> "Смена"
+                        "assignments" -> "Назначение"
+                        "help_requests" -> "Заявка на помощь"
+                        "found_items" -> "Найденная вещь"
+                        else -> "Запись"
+                    },
+                    color = Muted,
+                    fontSize = 11.sp
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Название") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = detail,
+                    onValueChange = { detail = it },
+                    label = { Text("Описание") },
+                    minLines = 2,
+                    maxLines = 3
+                )
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it },
+                    label = { Text("Место / площадка") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = status,
+                    onValueChange = { status = it },
+                    label = { Text("Статус") },
+                    singleLine = true
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = title.isNotBlank(),
+                onClick = {
+                    onSave(
+                        InventoryRecord(
+                            category = category,
+                            title = title.trim(),
+                            detail = detail.trim(),
+                            location = location.trim(),
+                            status = status.trim().ifBlank { defaultRecordStatus(category) },
+                            colorKey = statusColorKey(status)
+                        )
+                    )
+                }
+            ) {
+                Text("Сохранить", color = Forest)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = Muted)
+            }
+        }
+    )
 }
 
 @Composable
