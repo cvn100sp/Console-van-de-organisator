@@ -65,9 +65,9 @@ actual object InventoryStorage {
     }
     actual fun equipment() = query("""
         SELECT e.id,e.name,e.is_broken,e.description,
-        EXISTS(SELECT 1 FROM bookings b WHERE b.resource_type='equipment' AND b.resource_id=e.id AND b.closed_at IS NULL AND b.end_at>?) booked
+        EXISTS(SELECT 1 FROM bookings b WHERE b.resource_type='equipment' AND b.resource_id=e.id AND b.closed_at IS NULL) booked
         FROM equipment e ORDER BY e.name
-    """.trimIndent(), now()) { Equipment(n("id"),t("name"),i("is_broken")!=0,t("description"),i("booked")!=0) }
+    """.trimIndent()) { Equipment(n("id"),t("name"),i("is_broken")!=0,t("description"),i("booked")!=0) }
     actual fun addEquipment(name: String, isBroken: Boolean, description: String) {
         required(name); insert("INSERT INTO equipment(name,is_broken,description) VALUES(?,?,?)",name.trim(),isBroken.bit(),description.trim())
     }
