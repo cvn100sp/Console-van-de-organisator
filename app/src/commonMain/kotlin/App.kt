@@ -289,11 +289,11 @@ private fun BookingsScreen() {
             StatCard("Ожидают выдачи", "2", "Начнутся сегодня", Amber, Modifier.weight(1f))
             StatCard("Не возвращено", "2", "Нужен контроль", Red, Modifier.weight(1f))
         }
-        Panel("Журнал бронирований", "Демонстрационные записи и текущие статусы") {
+        Panel("Журнал бронирований", "Сохранённые бронирования и текущие статусы") {
             SectionTabs(listOf("Все", "Активные", "Не возвращено", "Завершённые"), filter) { filter = it }
             Spacer(Modifier.height(8.dp))
             PersistentRecordList("bookings", filter)
-            if (visible.isEmpty()) EmptyState("По выбранному фильтру записей нет")
+            
         }
         InfoBanner(
             "Проверка пересечений",
