@@ -69,6 +69,17 @@ actual object InventoryStorage {
         required(name); require(scalar("SELECT COUNT(*) FROM venues WHERE id=?", venueId)==1L) { "Выберите площадку" }
         return insert("INSERT INTO rooms(venue_id,name,description) VALUES(?,?,?)", venueId, name.trim(), description.trim())
     }
+    actual fun updateRoom(id: Long, venueId: Long, name: String, description: String) {
+        required(name)
+        require(scalar("SELECT COUNT(*) FROM venues WHERE id=?", venueId)==1L) { "Выберите площадку" }
+        tx { db ->
+            require(scalar(db, "SELECT COUNT(*) FROM rooms WHERE id=?", id)==1L) { "Помещение не найдено" }
+            update(db, "UPDATE rooms SET venue_id=?,name=?,description=? WHERE id=?", venueId, name.trim(), description.trim(), id)
+            // Keep the copied venue_id in dependent records synchronized with the room's new parent.
+            update(db, "UPDATE shifts SET venue_id=? WHERE room_id=?", venueId, id)
+            update(db, "UPDATE help_requests SET venue_id=? WHERE room_id=?", venueId, id)
+        }
+    }
     actual fun equipment() = query("""
         SELECT e.id,e.name,e.is_broken,e.description,
         EXISTS(SELECT 1 FROM bookings b WHERE b.resource_type='equipment' AND b.resource_id=e.id AND b.closed_at IS NULL) booked
@@ -337,7 +348,13 @@ actual object InventoryStorage {
         db.prepareStatement(sql).use{p->args.forEachIndexed{i,v->p.setObject(i+1,v)};p.executeUpdate()}
         return db.createStatement().use{it.executeQuery("SELECT last_insert_rowid()").use{r->r.next();r.getLong(1)}}
     }
-    private fun update(sql:String,vararg args:Any?) { open().use{db->db.prepareStatement(sql).use{p->args.forEachIndexed{i,v->p.setObject(i+1,v)};p.executeUpdate()}} }
+    private fun update(sql:String,vararg args:Any?) { open().use{db->update(db,sql,*args)} }
+    private fun update(db:Connection,sql:String,vararg args:Any?) {
+        db.prepareStatement(sql).use { p ->
+            args.forEachIndexed { i, value -> p.setObject(i + 1, value) }
+            p.executeUpdate()
+        }
+    }
     private fun <T> tx(block:(Connection)->T):T=open().use{db->db.autoCommit=false;try{val x=block(db);db.commit();x}catch(e:Throwable){db.rollback();throw e}finally{db.autoCommit=true}}
     private fun scalar(sql:String,vararg args:Any?)=open().use{scalar(it,sql,*args)}
     private fun scalar(db:Connection,sql:String,vararg args:Any?):Long=db.prepareStatement(sql).use{p->args.forEachIndexed{i,v->p.setObject(i+1,v)};p.executeQuery().use{r->if(r.next())r.getLong(1)else 0L}}
