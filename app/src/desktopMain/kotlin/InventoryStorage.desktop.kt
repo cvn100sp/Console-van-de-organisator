@@ -210,6 +210,21 @@ actual object InventoryStorage {
         return insert("""INSERT INTO help_requests(created_at,status,work_type_id,venue_id,room_id,due_at,is_urgent,responsible_type,responsible_id,description,completed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
             input.createdAt,input.status,input.workTypeId,input.venueId,input.roomId,input.dueAt,input.isUrgent.bit(),input.responsibleType,input.responsibleId,input.description.trim(),if(input.status=="Выполнена") now() else null)
     }
+    actual fun updateHelpRequest(id:Long,input:HelpRequestInput) {
+        require(input.status in helpStatuses) { "Недопустимый статус" }; parse(input.createdAt); parse(input.dueAt)
+        require(scalar("SELECT COUNT(*) FROM help_requests WHERE id=?",id)==1L) { "Заявка не найдена" }
+        require(scalar("SELECT COUNT(*) FROM help_work_types WHERE id=?",input.workTypeId)==1L) { "Выберите вид работ" }
+        require(scalar("SELECT COUNT(*) FROM venues WHERE id=?",input.venueId)==1L) { "Выберите площадку" }
+        if(input.roomId!=null) require(scalar("SELECT COUNT(*) FROM rooms WHERE id=? AND venue_id=?",input.roomId,input.venueId)==1L) { "Помещение не относится к площадке" }
+        if(input.responsibleType!=null && input.responsibleId!=null) {
+            val table=when(input.responsibleType){"employee"->"employees";"volunteer"->"volunteers";else->error("Некорректный ответственный")}
+            require(scalar("SELECT COUNT(*) FROM $table WHERE id=?",input.responsibleId)==1L) { "Ответственный не найден" }
+        } else require(input.responsibleType==null && input.responsibleId==null)
+        update("UPDATE help_requests SET created_at=?,status=?,work_type_id=?,venue_id=?,room_id=?,due_at=?,is_urgent=?,responsible_type=?,responsible_id=?,description=?,completed_at=? WHERE id=?",
+            input.createdAt,input.status,input.workTypeId,input.venueId,input.roomId,input.dueAt,input.isUrgent.bit(),input.responsibleType,input.responsibleId,input.description.trim(),
+            if(input.status=="Выполнена") now() else null,id)
+    }
+
     actual fun updateHelpRequestStatus(id:Long,status:String) {
         require(status in helpStatuses) { "Недопустимый статус" }
         update("UPDATE help_requests SET status=?,completed_at=? WHERE id=?",status,if(status=="Выполнена")now() else null,id)
