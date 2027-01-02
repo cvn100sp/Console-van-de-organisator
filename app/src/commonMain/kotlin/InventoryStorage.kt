@@ -43,7 +43,8 @@ data class ResponsibleOption(
     val id: Long,
     val type: String,
     val name: String,
-    val phone: String
+    val phone: String,
+    val isEnabled: Boolean = true
 )
 data class HelpRequest(
     val id: Long,
@@ -129,6 +130,8 @@ expect object InventoryStorage {
     fun volunteers(): List<Person>
     fun addVolunteer(name: String, phone: String, comment: String)
     fun responsibleOptions(): List<ResponsibleOption>
+    fun responsibleDirectory(): List<ResponsibleOption>
+    fun setResponsibleEnabled(type: String, id: Long, enabled: Boolean)
 
     fun tasks(): List<Task>
     fun addTask(name: String, description: String)
