@@ -199,16 +199,16 @@ actual object InventoryStorage {
         return if(dashboard) query(sql,now(),now()){toHelp()} else query(sql,now()){toHelp()}
     }
     private fun ResultSet.toHelp() = HelpRequest(n("id"),t("created_at"),t("status"),n("work_type_id"),t("work_name"),n("venue_id"),t("venue_name"),nullable("room_id"),t("room_name"),t("due_at"),i("is_overdue")!=0,i("is_urgent")!=0,nullableText("responsible_type"),nullable("responsible_id"),t("responsible_name"),t("responsible_phone"),t("description"),nullableText("completed_at"))
-    actual fun addHelpRequest(x:HelpRequestInput):Long {
-        require(x.status in helpStatuses) { "Недопустимый статус" }; parse(x.createdAt); parse(x.dueAt)
-        require(scalar("SELECT COUNT(*) FROM venues WHERE id=?",x.venueId)==1L) { "Выберите площадку" }
-        if(x.roomId!=null) require(scalar("SELECT COUNT(*) FROM rooms WHERE id=? AND venue_id=?",x.roomId,x.venueId)==1L) { "Помещение не относится к площадке" }
-        if(x.responsibleType!=null && x.responsibleId!=null) {
-            val table=when(x.responsibleType){"employee"->"employees";"volunteer"->"volunteers";else->error("Некорректный ответственный")}
-            require(scalar("SELECT COUNT(*) FROM $table WHERE id=?",x.responsibleId)==1L) { "Ответственный не найден" }
-        } else require(x.responsibleType==null && x.responsibleId==null)
+    actual fun addHelpRequest(input:HelpRequestInput):Long {
+        require(input.status in helpStatuses) { "Недопустимый статус" }; parse(input.createdAt); parse(input.dueAt)
+        require(scalar("SELECT COUNT(*) FROM venues WHERE id=?",input.venueId)==1L) { "Выберите площадку" }
+        if(input.roomId!=null) require(scalar("SELECT COUNT(*) FROM rooms WHERE id=? AND venue_id=?",input.roomId,input.venueId)==1L) { "Помещение не относится к площадке" }
+        if(input.responsibleType!=null && input.responsibleId!=null) {
+            val table=when(input.responsibleType){"employee"->"employees";"volunteer"->"volunteers";else->error("Некорректный ответственный")}
+            require(scalar("SELECT COUNT(*) FROM $table WHERE id=?",input.responsibleId)==1L) { "Ответственный не найден" }
+        } else require(input.responsibleType==null && input.responsibleId==null)
         return insert("""INSERT INTO help_requests(created_at,status,work_type_id,venue_id,room_id,due_at,is_urgent,responsible_type,responsible_id,description,completed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-            x.createdAt,x.status,x.workTypeId,x.venueId,x.roomId,x.dueAt,x.isUrgent.bit(),x.responsibleType,x.responsibleId,x.description.trim(),if(x.status=="Выполнена") now() else null)
+            input.createdAt,input.status,input.workTypeId,input.venueId,input.roomId,input.dueAt,input.isUrgent.bit(),input.responsibleType,input.responsibleId,input.description.trim(),if(input.status=="Выполнена") now() else null)
     }
     actual fun updateHelpRequestStatus(id:Long,status:String) {
         require(status in helpStatuses) { "Недопустимый статус" }
@@ -222,13 +222,13 @@ actual object InventoryStorage {
     """.trimIndent()) {
         FoundItem(n("id"),t("found_at"),t("name"),nullable("room_id"),t("room_name"),t("description"),t("status"),nullableText("returned_at"),t("returned_to"))
     }
-    actual fun addFoundItem(x:FoundItemInput):Long {
-        required(x.name); parse(x.foundAt); require(x.status in foundStatuses) { "Недопустимый статус вещи" }
-        if(x.status=="Возвращена владельцу") {
-            require(!x.returnedAt.isNullOrBlank()) { "Укажите время возврата" }; parse(x.returnedAt)
-            require(x.returnedTo.isNotBlank()) { "Укажите получателя вещи" }
-        } else require(x.returnedAt.isNullOrBlank() && x.returnedTo.isBlank()) { "Для вещи на хранении не заполняйте возврат" }
-        return insert("INSERT INTO found_items(found_at,name,room_id,description,status,returned_at,returned_to) VALUES(?,?,?,?,?,?,?)",x.foundAt,x.name.trim(),x.roomId,x.description.trim(),x.status,x.returnedAt,x.returnedTo.trim())
+    actual fun addFoundItem(input:FoundItemInput):Long {
+        required(input.name); parse(input.foundAt); require(input.status in foundStatuses) { "Недопустимый статус вещи" }
+        if(input.status=="Возвращена владельцу") {
+            require(!input.returnedAt.isNullOrBlank()) { "Укажите время возврата" }; parse(input.returnedAt)
+            require(input.returnedTo.isNotBlank()) { "Укажите получателя вещи" }
+        } else require(input.returnedAt.isNullOrBlank() && input.returnedTo.isBlank()) { "Для вещи на хранении не заполняйте возврат" }
+        return insert("INSERT INTO found_items(found_at,name,room_id,description,status,returned_at,returned_to) VALUES(?,?,?,?,?,?,?)",input.foundAt,input.name.trim(),input.roomId,input.description.trim(),input.status,input.returnedAt,input.returnedTo.trim())
     }
     actual fun returnFoundItem(id:Long,returnedAt:String,returnedTo:String) {
         parse(returnedAt); required(returnedTo)

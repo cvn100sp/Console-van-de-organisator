@@ -149,7 +149,7 @@ private fun DashboardScreen(refresh: Int) {
                 IdDropdown("Помещение", roomFilter, rooms.filter { venueFilter == null || it.venueId == venueFilter }.map { it.id to it.name },
                     { roomFilter = it }, true, Modifier.weight(1f))
                 TextDropdown("Ответственный", responsibleFilter,
-                    listOf("Все", "Не назначен") + people.map { it.name }, { responsibleFilter = it }, Modifier.weight(1f))
+                    listOf("Все", "Не назначен") + people.map { it.name }, modifier = Modifier.weight(1f)) { responsibleFilter = it }
             }
             if (visible.isEmpty()) EmptyState("Нет заявок по выбранным фильтрам")
             visible.forEach { request ->
@@ -620,13 +620,13 @@ private fun HelpRequestDialog(types:List<Task>,venues:List<Venue>,rooms:List<Roo
     val person=responsible.firstOrNull{it.type+":"+it.id==personKey}
     FormDialog("Новая заявка на помощь",onDismiss,{
         Field("Дата и время регистрации",created,{created=it},placeholder="2027-01-03 09:00")
-        TextDropdown("Статус",status,HelpStatuses,{status=it})
+        TextDropdown("Статус",status,HelpStatuses,onSelected = { status = it })
         IdDropdown("Вид работ",work,types.map{it.id to it.name},{work=it})
         IdDropdown("Площадка",venue,venues.map{it.id to it.name},{venue=it;room=null})
         IdDropdown("Помещение",room,rooms.filter{it.venueId==venue}.map{it.id to it.name},{room=it},true)
         Field("Ожидаемая дата выполнения",due,{due=it},placeholder="2027-01-03 16:00")
         Row(verticalAlignment=Alignment.CenterVertically){Checkbox(urgent,{urgent=it});Text("Срочная заявка",color=Ink,fontSize=12.sp)}
-        PairDropdown("Ответственный",personKey,listOf("none" to "Не назначен")+responsible.map{(it.type+":"+it.id) to (it.name+" · "+if(it.type=="employee")"сотрудник" else "волонтёр")},{personKey=it})
+        PairDropdown("Ответственный",personKey,listOf("none" to "Не назначен")+responsible.map{(it.type+":"+it.id) to (it.name+" · "+if(it.type=="employee")"сотрудник" else "волонтёр")},onSelected = { personKey = it })
         Text("Телефон ответственного: "+(person?.phone?: "не указан"),color=Muted,fontSize=11.sp)
         Field("Описание",description,{description=it},multiline=true)
     },{if(work!=null&&venue!=null)onSave(HelpRequestInput(created,status,work!!,venue!!,room,due,urgent,person?.type,person?.id,description))},
@@ -675,7 +675,7 @@ private fun FoundItemDialog(rooms:List<Room>,onDismiss:()->Unit,onSave:(FoundIte
         Field("Название",name,{name=it})
         IdDropdown("Помещение",room,rooms.map{it.id to it.name+" · "+it.venueName},{room=it},true)
         Field("Описание",desc,{desc=it},multiline=true)
-        TextDropdown("Статус",status,FoundStatuses,{status=it})
+        TextDropdown("Статус",status,FoundStatuses,onSelected = { status = it })
         if(status=="Возвращена владельцу"){Field("Дата и время возврата",returnedAt,{returnedAt=it});Field("Кому возвращена",returnedTo,{returnedTo=it})}
     },{onSave(FoundItemInput(foundAt,name,room,desc,status,if(status=="Возвращена владельцу")returnedAt else null,if(status=="Возвращена владельцу")returnedTo else ""))},
         foundAt.isNotBlank()&&name.isNotBlank()&&(status=="На хранении"||(returnedAt.isNotBlank()&&returnedTo.isNotBlank())))
@@ -715,11 +715,11 @@ private fun IdDropdown(label:String,selected:Long?,options:List<Pair<Long,String
     }
 }
 @Composable
-private fun TextDropdown(label:String,selected:String,options:List<String>,onSelected:(String)->Unit,modifier:Modifier=Modifier){
-    PairDropdown(label,selected,options.map{it to it},onSelected,modifier)
+private fun TextDropdown(label:String,selected:String,options:List<String>,modifier:Modifier=Modifier,onSelected:(String)->Unit){
+    PairDropdown(label,selected,options.map{it to it},modifier,onSelected)
 }
 @Composable
-private fun PairDropdown(label:String,selected:String,options:List<Pair<String,String>>,onSelected:(String)->Unit,modifier:Modifier=Modifier){
+private fun PairDropdown(label:String,selected:String,options:List<Pair<String,String>>,modifier:Modifier=Modifier,onSelected:(String)->Unit){
     var expanded by remember{mutableStateOf(false)}
     val shown=options.firstOrNull{it.first==selected}?.second?:selected
     Box(modifier.fillMaxWidth()){
