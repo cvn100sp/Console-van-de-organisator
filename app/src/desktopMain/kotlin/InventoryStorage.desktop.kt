@@ -62,6 +62,11 @@ actual object InventoryStorage {
     actual fun addVenue(name: String, description: String): Long {
         required(name); return insert("INSERT INTO venues(name,description) VALUES(?,?)", name.trim(), description.trim())
     }
+    actual fun updateVenue(id: Long, name: String, description: String) {
+        required(name)
+        require(scalar("SELECT COUNT(*) FROM venues WHERE id=?", id) == 1L) { "Площадка не найдена" }
+        update("UPDATE venues SET name=?,description=? WHERE id=?", name.trim(), description.trim(), id)
+    }
     actual fun rooms() = query("""SELECT r.id,r.venue_id,v.name venue_name,r.name,r.description FROM rooms r JOIN venues v ON v.id=r.venue_id ORDER BY v.name,r.name""") {
         Room(n("id"), n("venue_id"), t("venue_name"), t("name"), t("description"))
     }
@@ -87,6 +92,11 @@ actual object InventoryStorage {
     """.trimIndent()) { Equipment(n("id"),t("name"),i("is_broken")!=0,t("description"),i("booked")!=0) }
     actual fun addEquipment(name: String, isBroken: Boolean, description: String) {
         required(name); insert("INSERT INTO equipment(name,is_broken,description) VALUES(?,?,?)",name.trim(),isBroken.bit(),description.trim())
+    }
+    actual fun updateEquipment(id: Long, name: String, isBroken: Boolean, description: String) {
+        required(name)
+        require(scalar("SELECT COUNT(*) FROM equipment WHERE id=?", id) == 1L) { "Оборудование не найдено" }
+        update("UPDATE equipment SET name=?,is_broken=?,description=? WHERE id=?", name.trim(), isBroken.bit(), description.trim(), id)
     }
     actual fun setEquipmentBroken(id: Long, isBroken: Boolean) = update("UPDATE equipment SET is_broken=? WHERE id=?",isBroken.bit(),id)
 
