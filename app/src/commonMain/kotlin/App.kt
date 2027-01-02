@@ -1,48 +1,17 @@
 package com.android.consolevandeorganisator
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,79 +21,57 @@ private val Forest = Color(0xFF1B4332)
 private val ForestLight = Color(0xFF315D48)
 private val Mint = Color(0xFFDCEEDC)
 private val Workspace = Color(0xFFF1F6F0)
-private val CardColor = Color(0xFFFFFFFF)
 private val Ink = Color(0xFF183328)
 private val Muted = Color(0xFF718078)
-private val Border = Color(0xFFE3EBE3)
-private val Teal = Color(0xFF72D5D5)
 private val Green = Color(0xFF34845A)
 private val Amber = Color(0xFFC18435)
-private val Red = Color(0xFFB64F4F)
 private val Blue = Color(0xFF527DA7)
+private val NewYellow = Color(0xFFFFF2C2)
+private val UrgentRed = Color(0xFFF8DADA)
+private val OverdueOrange = Color(0xFFFFE6CC)
+private val HelpStatuses = listOf("Новая", "Назначена", "В работе", "Ожидает", "Выполнена", "Отменена")
+private val FoundStatuses = listOf("На хранении", "Возвращена владельцу")
 
 var currentSection by mutableIntStateOf(0)
-
-private data class DisplayRecord(
-    val title: String,
-    val detail: String,
-    val place: String,
-    val status: String,
-    val color: Color,
-    val id: Long = 0L
-)
+private var volunteersTab by mutableStateOf("Волонтёры")
+private var addAssignmentDialog by mutableStateOf(false)
+private var pendingAssignmentShift by mutableStateOf<Long?>(null)
+private var pendingAssignmentPosition by mutableStateOf<Long?>(null)
+private var returnFoundDialog by mutableStateOf(false)
+private var selectedFoundItemId by mutableStateOf<Long?>(null)
 
 @Composable
 fun App() {
+    var refresh by remember { mutableIntStateOf(0) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    fun runAction(action: () -> Unit) {
+        try {
+            action()
+            refresh++
+        } catch (error: Exception) {
+            errorMessage = error.message ?: "Не удалось выполнить операцию"
+        }
+    }
+
     MaterialTheme {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Workspace)
-        ) {
+        Row(Modifier.fillMaxSize().background(Workspace)) {
             Column(
-                modifier = Modifier
-                    .width(280.dp)
-                    .fillMaxHeight()
-                    .background(Forest)
-                    .padding(vertical = 20.dp, horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                Modifier.width(280.dp).fillMaxHeight().background(Forest).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     WavesLogo()
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "Открытый берег",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                        Text(
-                            text = "Пульт организатора",
-                            color = Mint,
-                            fontStyle = FontStyle.Italic,
-                            fontSize = 12.sp
-                        )
+                    Column {
+                        Text("Открытый берег", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Пульт организатора", color = Mint, fontSize = 12.sp)
                     }
                 }
-
-                val sections = listOf(
-                    "Главная", "Ресурсы", "Бронирования", "Волонтёры",
-                    "Заявки", "Отчёты", "Настройки"
-                )
-
+                val sections = listOf("Главная", "Ресурсы", "Бронирования", "Волонтёры", "Заявки", "Отчёты", "Настройки")
                 sections.forEachIndexed { index, label ->
                     Button(
                         onClick = { currentSection = index },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -132,814 +79,689 @@ fun App() {
                             contentColor = Forest
                         )
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(4.dp)
-                                    .height(20.dp)
-                                    .background(
-                                        color = if (index == currentSection) Forest else Color.Transparent,
-                                        shape = RoundedCornerShape(2.dp)
-                                    )
-                            )
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.width(4.dp).height(20.dp).background(
+                                if (index == currentSection) Forest else Color.Transparent, RoundedCornerShape(2.dp)))
                             NavigationIcon(index)
-                            Text(
-                                text = label,
-                                modifier = Modifier.weight(1f),
-                                fontSize = 14.sp,
-                                textAlign = TextAlign.Start
-                            )
+                            Text(label, Modifier.weight(1f), fontSize = 14.sp, textAlign = TextAlign.Start)
                         }
                     }
                 }
-
                 Spacer(Modifier.weight(1f))
-                Text(
-                    text = "ЛОКАЛЬНАЯ БАЗА",
-                    color = Teal,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.4.sp
-                )
-                Text(
-                    text = "Версия 0.1 · Пульт организатора",
-                    color = Color(0xFFB8CDBF),
-                    fontSize = 10.sp
-                )
+                Text("ЛОКАЛЬНАЯ БАЗА SQLITE", color = Color(0xFFB8E5C5), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                Text("Версия 0.2 · Пульт организатора", color = Color(0xFFB8CDBF), fontSize = 10.sp)
             }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            ) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
                 when (currentSection) {
-                    0 -> DashboardScreen()
-                    1 -> ResourcesScreen()
-                    2 -> BookingsScreen()
-                    3 -> VolunteersScreen()
-                    4 -> RequestsScreen()
-                    5 -> ReportsScreen()
+                    0 -> DashboardScreen(refresh)
+                    1 -> ResourcesScreen(refresh, ::runAction)
+                    2 -> BookingsScreen(refresh, ::runAction)
+                    3 -> VolunteersScreen(refresh, ::runAction)
+                    4 -> RequestsScreen(refresh, ::runAction)
+                    5 -> ReportsScreen(refresh)
                     else -> SettingsScreen()
                 }
             }
         }
+        if (errorMessage != null) {
+            AlertDialog(onDismissRequest = { errorMessage = null },
+                title = { Text("Не удалось сохранить") },
+                text = { Text(errorMessage ?: "") },
+                confirmButton = { TextButton(onClick = { errorMessage = null }) { Text("Понятно") } })
+        }
     }
 }
 
 @Composable
-private fun DashboardScreen() {
+private fun DashboardScreen(refresh: Int) {
+    val requests = remember(refresh) { InventoryStorage.dashboardHelpRequests() }
+    val venues = remember(refresh) { InventoryStorage.venues() }
+    val rooms = remember(refresh) { InventoryStorage.rooms() }
+    val people = remember(refresh) { InventoryStorage.responsibleOptions() }
+    val unfilled = remember(refresh) { InventoryStorage.unfilledPositions() }
+    val found = remember(refresh) { InventoryStorage.foundItems().filter { it.status == "На хранении" } }
+    val equipment = remember(refresh) { InventoryStorage.equipmentProblems("Все") }
+    val bookings = remember(refresh) { InventoryStorage.bookings().filter { it.closedAt == null } }
+    var venueFilter by remember { mutableStateOf<Long?>(null) }
+    var roomFilter by remember { mutableStateOf<Long?>(null) }
+    var responsibleFilter by remember { mutableStateOf("Все") }
+    val visible = requests.filter { request ->
+        (venueFilter == null || request.venueId == venueFilter) &&
+            (roomFilter == null || request.roomId == roomFilter) &&
+            (responsibleFilter == "Все" ||
+                (responsibleFilter == "Не назначен" && request.responsibleId == null) ||
+                request.responsibleName == responsibleFilter)
+    }
 
-
-    ScreenColumn {
-        PageHeader("Главная", "Сводка по площадкам, бронированиям и работе волонтёров")
+    Screen {
+        PageHeader("Главная", "Сводка по мероприятию и задачи, требующие внимания")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile("Открытые заявки", requests.size.toString(), Blue, Modifier.weight(1f))
+            StatTile("Срочные", requests.count { it.isUrgent }.toString(), Color(0xFFB86A6A), Modifier.weight(1f))
+            StatTile("Просроченные", requests.count { it.isOverdue }.toString(), Amber, Modifier.weight(1f))
+            StatTile("Свободные позиции", unfilled.size.toString(), Green, Modifier.weight(1f))
+        }
+        Panel("Заявки на помощь", "Выполненные и отменённые заявки скрыты. Без ответственного отображаются первыми.") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IdDropdown("Площадка", venueFilter, venues.map { it.id to it.name }, { venueFilter = it }, true, Modifier.weight(1f))
+                IdDropdown("Помещение", roomFilter, rooms.filter { venueFilter == null || it.venueId == venueFilter }.map { it.id to it.name },
+                    { roomFilter = it }, true, Modifier.weight(1f))
+                TextDropdown("Ответственный", responsibleFilter,
+                    listOf("Все", "Не назначен") + people.map { it.name }, { responsibleFilter = it }, Modifier.weight(1f))
+            }
+            if (visible.isEmpty()) EmptyState("Нет заявок по выбранным фильтрам")
+            visible.forEach { request ->
+                val color = when {
+                    request.isOverdue -> OverdueOrange
+                    request.isUrgent -> UrgentRed
+                    request.status == "Новая" -> NewYellow
+                    else -> Workspace
+                }
+                RecordCard(request.workName, request.dueAt + " · " + request.venueName + " / " + request.roomName,
+                    "Ответственный: " + request.responsibleName.ifBlank { "не назначен" } + " · " + request.status,
+                    color, trailing = { TextButton(onClick = { currentSection = 4 }) { Text("Открыть") } })
+            }
+        }
+        Panel("Незаполненные позиции волонтёров", "Смена, площадка, помещение и задача") {
+            if (unfilled.isEmpty()) EmptyState("Все позиции укомплектованы")
+            unfilled.forEach { item ->
+                RecordCard(item.taskName + " · " + item.shiftName,
+                    item.venueName + " / " + item.roomName,
+                    "Назначено " + item.assignedCount + " из " + item.requiredCount,
+                    NewYellow, trailing = {
+                        TextButton(onClick = { volunteersTab = "Назначения"; currentSection = 3 }) { Text("Назначить") }
+                    })
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            StatCard("Новые заявки", "3", "Требуют внимания", Blue, Modifier.weight(1f))
-            StatCard("Срочные", "1", "Нужна реакция", Red, Modifier.weight(1f))
-            StatCard("Просроченные", "2", "Проверьте сроки", Amber, Modifier.weight(1f))
-            StatCard("Свободные позиции", "4", "В сменах на сегодня", Green, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Panel(
-                title = "Заявки на помощь",
-                subtitle = "Последние обращения",
-                modifier = Modifier.weight(1.15f)
-            ) {
-                PersistentRecordList("help_requests", limit = 3)
-                Text(
-                    "Всего активных заявок: 6",
-                    color = Forest,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-            Panel(
-                title = "Ближайшие смены",
-                subtitle = "Заполнение позиций волонтёров",
-                modifier = Modifier.weight(1f)
-            ) {
-                PersistentRecordList("shifts", limit = 3)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Panel("Контроль ресурсов", "Состояние на текущий момент", Modifier.weight(1f)) {
-                MetricLine("Оборудование не возвращено", "2 позиции", Amber)
-                MetricLine("Оборудование неисправно", "1 позиция", Red)
-                MetricLine("Помещения заняты", "3 из 8", Blue)
-                MetricLine("Площадки доступны", "2 из 3", Green)
-            }
             Panel("Бюро находок", "Вещи, ожидающие владельцев", Modifier.weight(1f)) {
-                PersistentRecordList("found_items", filter = "На хранении", limit = 2)
+                if (found.isEmpty()) EmptyState("Невозвращённых вещей нет")
+                found.forEach { RecordCard(it.name, "Найдено: " + it.foundAt, it.roomName, NewYellow) }
+            }
+            Panel("Оборудование", "Неисправное или ещё не возвращённое", Modifier.weight(1f)) {
+                if (equipment.isEmpty()) EmptyState("Проблем с оборудованием нет")
+                equipment.forEach {
+                    RecordCard(it.name, if (it.isBroken) "Неисправно" else "Выдано и не возвращено", it.description,
+                        if (it.isBroken) UrgentRed else OverdueOrange)
+                }
+            }
+        }
+        Panel("Активные бронирования", "Площадки, помещения и оборудование") {
+            if (bookings.isEmpty()) EmptyState("Активных бронирований нет")
+            bookings.take(8).forEach {
+                RecordCard(it.resourceName, it.startAt + " — " + it.endAt,
+                    it.resourceTypeLabel + " · " + it.organizerName, Workspace)
             }
         }
     }
 }
 
 @Composable
-private fun ResourcesScreen() {
-    var selected by remember { mutableStateOf("Площадки") }
-    val tabs = listOf("Площадки", "Помещения", "Оборудование")
-
-    val venueCount = InventoryStorage.loadRecords("venues").size.toString()
-    val roomCount = InventoryStorage.loadRecords("rooms").size.toString()
-    val equipmentRecords = InventoryStorage.loadRecords("equipment")
-    val equipmentCount = equipmentRecords.size.toString()
-    val brokenCount = equipmentRecords.count { it.status == "Неисправно" }.toString()
-
-    ScreenColumn {
-        PageHeader("Ресурсы", "Управление площадками, помещениями и оборудованием")
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            StatCard("Площадки", venueCount, "Все зарегистрированы", Green, Modifier.weight(1f))
-            StatCard("Помещения", roomCount, "Привязаны к площадкам", Blue, Modifier.weight(1f))
-            StatCard("Оборудование", equipmentCount, "Единиц в каталоге", ForestLight, Modifier.weight(1f))
-            StatCard("Неисправно", brokenCount, "Исключено из брони", Red, Modifier.weight(1f))
-        }
-        Panel("Каталог ресурсов", "Выберите категорию для просмотра списка") {
-            SectionTabs(tabs, selected) { selected = it }
-            Spacer(Modifier.height(8.dp))
-            when (selected) {
-                "Площадки" -> PersistentRecordList("venues")
-                "Помещения" -> PersistentRecordList("rooms")
-                else -> PersistentRecordList("equipment")
+private fun ResourcesScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
+    var tab by remember { mutableStateOf("Площадки") }
+    var add by remember { mutableStateOf(false) }
+    val venues = remember(refresh) { InventoryStorage.venues() }
+    val rooms = remember(refresh) { InventoryStorage.rooms() }
+    val equipment = remember(refresh) { InventoryStorage.equipment() }
+    Screen {
+        PageHeader("Ресурсы", "Площадки, связанные с ними помещения и оборудование")
+        Panel("Справочники", "Для помещения обязательно выбирается площадка") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Tabs(listOf("Площадки", "Помещения", "Оборудование"), tab, { tab = it })
+                Spacer(Modifier.weight(1f))
+                PrimaryButton("+ Добавить") { add = true }
+            }
+            when (tab) {
+                "Площадки" -> {
+                    if (venues.isEmpty()) EmptyState("Площадок пока нет")
+                    venues.forEach { RecordCard(it.name, it.description, "Площадка", Workspace) }
+                }
+                "Помещения" -> {
+                    if (rooms.isEmpty()) EmptyState("Помещений пока нет")
+                    rooms.forEach { RecordCard(it.name, it.description, "Площадка: " + it.venueName, Workspace) }
+                }
+                else -> {
+                    if (equipment.isEmpty()) EmptyState("Оборудования пока нет")
+                    equipment.forEach { item ->
+                        RecordCard(item.name, item.description,
+                            when { item.isBroken -> "Неисправно"; item.isBooked -> "Выдано"; else -> "Исправно" },
+                            if (item.isBroken) UrgentRed else if (item.isBooked) OverdueOrange else Workspace,
+                            trailing = {
+                                TextButton(onClick = { runAction { InventoryStorage.setEquipmentBroken(item.id, !item.isBroken) } }) {
+                                    Text(if (item.isBroken) "Исправно" else "Неисправно")
+                                }
+                            })
+                    }
+                }
             }
         }
-        InfoBanner(
-            "Связи и доступность",
-            "Помещение относится к одной площадке. Занятые ресурсы нельзя забронировать повторно на пересекающийся интервал, а неисправное оборудование недоступно для бронирования.",
-            Blue
-        )
+    }
+    if (add) when (tab) {
+        "Площадки" -> VenueDialog({ add = false }) { n, d -> runAction { InventoryStorage.addVenue(n, d); add = false } }
+        "Помещения" -> RoomDialog(venues, { add = false }) { v, n, d -> runAction { InventoryStorage.addRoom(v, n, d); add = false } }
+        else -> EquipmentDialog({ add = false }) { n, b, d -> runAction { InventoryStorage.addEquipment(n, b, d); add = false } }
     }
 }
 
 @Composable
-private fun BookingsScreen() {
-    var filter by remember { mutableStateOf("Все") }
-
-
-    ScreenColumn {
-        PageHeader("Бронирования", "Интервалы использования площадок, помещений и оборудования")
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            StatCard("Всего записей", "18", "За текущий месяц", Blue, Modifier.weight(1f))
-            StatCard("Активные", "5", "Ресурсы используются", Green, Modifier.weight(1f))
-            StatCard("Ожидают выдачи", "2", "Начнутся сегодня", Amber, Modifier.weight(1f))
-            StatCard("Не возвращено", "2", "Нужен контроль", Red, Modifier.weight(1f))
+private fun BookingsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
+    var add by remember { mutableStateOf(false) }
+    val bookings = remember(refresh) { InventoryStorage.bookings() }
+    Screen {
+        PageHeader("Бронирования", "Выдача ресурсов на временной интервал и отметка возврата")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile("Все операции", bookings.size.toString(), Blue, Modifier.weight(1f))
+            StatTile("Активные", bookings.count { it.closedAt == null }.toString(), Green, Modifier.weight(1f))
+            StatTile("Закрытые", bookings.count { it.closedAt != null }.toString(), Muted, Modifier.weight(1f))
         }
-        Panel("Журнал бронирований", "Сохранённые бронирования и текущие статусы") {
-            SectionTabs(listOf("Все", "Активные", "Не возвращено", "Завершённые"), filter) { filter = it }
-            Spacer(Modifier.height(8.dp))
-            PersistentRecordList("bookings", filter)
-            
-        }
-        InfoBanner(
-            "Проверка пересечений",
-            "Система не должна разрешать повторное бронирование одного ресурса на тот же или пересекающийся интервал. После возврата оборудования или окончания бронирования ресурс снова становится доступен.",
-            Green
-        )
-    }
-}
-
-@Composable
-private fun VolunteersScreen() {
-    var selected by remember { mutableStateOf("Волонтёры") }
-
-
-    ScreenColumn {
-        PageHeader("Волонтёры", "Люди, задачи, смены и распределение по позициям")
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            StatCard("Волонтёры", "24", "В общем списке", Green, Modifier.weight(1f))
-            StatCard("Позиции", "8", "Виды работ", Blue, Modifier.weight(1f))
-            StatCard("Смены сегодня", "3", "На двух площадках", ForestLight, Modifier.weight(1f))
-            StatCard("Не заполнено", "4", "Нужны назначения", Amber, Modifier.weight(1f))
-        }
-        Panel("Управление волонтёрами", "Переключайтесь между справочниками и расписанием") {
-            SectionTabs(listOf("Волонтёры", "Позиции", "Смены", "Назначения"), selected) { selected = it }
-            Spacer(Modifier.height(8.dp))
-            when (selected) {
-                "Волонтёры" -> PersistentRecordList("volunteers")
-                "Позиции" -> PersistentRecordList("positions")
-                "Смены" -> PersistentRecordList("shifts")
-                else -> PersistentRecordList("assignments")
+        Panel("Журнал бронирований", "Пересечения одного ресурса запрещены. Неисправное оборудование нельзя выдать.") {
+            PrimaryButton("+ Новое бронирование") { add = true }
+            if (bookings.isEmpty()) EmptyState("Бронирований пока нет")
+            bookings.forEach { item ->
+                RecordCard(item.resourceName, item.resourceTypeLabel + " · " + item.startAt + " — " + item.endAt,
+                    "Получатель: " + item.organizerName + " · " + item.comment,
+                    if (item.closedAt == null) NewYellow else Workspace,
+                    trailing = {
+                        if (item.closedAt == null) TextButton(onClick = { runAction { InventoryStorage.closeBooking(item.id) } }) {
+                            Text(if (item.resourceType == "equipment") "Возврат" else "Завершить")
+                        } else Text("Закрыто: " + item.closedAt, color = Muted, fontSize = 10.sp)
+                    })
             }
         }
-        InfoBanner(
-            "Контроль назначений",
-            "При выборе смены в назначение переносятся её время, площадка и помещение. Один волонтёр не может быть назначен на две смены, которые пересекаются по времени.",
-            Blue
-        )
+    }
+    if (add) BookingDialog({ add = false }) { type, id, start, end, org, comment ->
+        runAction { InventoryStorage.addBooking(type, id, start, end, org, comment); add = false }
     }
 }
 
 @Composable
-private fun RequestsScreen() {
-    var selected by remember { mutableStateOf("Заявки на помощь") }
-    var filter by remember { mutableStateOf("Все") }
-
-
-    ScreenColumn {
-        PageHeader("Заявки и находки", "Обработка обращений и учёт потерянных вещей")
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            StatCard("Активные заявки", "6", "Всего в работе", Blue, Modifier.weight(1f))
-            StatCard("Срочные", "1", "Высокий приоритет", Red, Modifier.weight(1f))
-            StatCard("Просроченные", "2", "Срок уже наступил", Amber, Modifier.weight(1f))
-            StatCard("На хранении", "2", "Ожидают владельцев", ForestLight, Modifier.weight(1f))
-        }
-        Panel("Рабочий список", "Выберите нужный журнал") {
-            SectionTabs(listOf("Заявки на помощь", "Бюро находок"), selected) { selected = it }
-            Spacer(Modifier.height(8.dp))
-            if (selected == "Заявки на помощь") {
-                SectionTabs(listOf("Все", "Новые", "Срочные", "Просроченные"), filter) { filter = it }
-                Spacer(Modifier.height(8.dp))
-                PersistentRecordList("help_requests", filter)
-            } else {
-                PersistentRecordList("found_items")
+private fun VolunteersScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
+    var add by remember { mutableStateOf(false) }
+    val tabs = listOf("Волонтёры", "Организаторы", "Сотрудники", "Задачи", "Смены", "Назначения")
+    val volunteers = remember(refresh) { InventoryStorage.volunteers() }
+    val organizers = remember(refresh) { InventoryStorage.organizers() }
+    val employees = remember(refresh) { InventoryStorage.employees() }
+    val tasks = remember(refresh) { InventoryStorage.tasks() }
+    val shifts = remember(refresh) { InventoryStorage.shifts() }
+    Screen {
+        PageHeader("Волонтёры и смены", "Справочники, график работы и распределение людей по задачам")
+        Panel("Управление", "Одна позиция может быть закреплена за несколькими волонтёрами") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Tabs(tabs, volunteersTab, { volunteersTab = it })
+                Spacer(Modifier.weight(1f))
+                PrimaryButton("+ Добавить") { add = true }
+            }
+            when (volunteersTab) {
+                "Волонтёры" -> {
+                    if (volunteers.isEmpty()) EmptyState("Волонтёров пока нет")
+                    volunteers.forEach { RecordCard(it.name, it.phone, it.comment, Workspace) }
+                }
+                "Организаторы" -> {
+                    if (organizers.isEmpty()) EmptyState("Организаторов пока нет")
+                    organizers.forEach { RecordCard(it.name, it.phone, it.comment, Workspace) }
+                }
+                "Сотрудники" -> {
+                    if (employees.isEmpty()) EmptyState("Сотрудников пока нет")
+                    employees.forEach { RecordCard(it.name, it.phone, it.comment, Workspace) }
+                }
+                "Задачи" -> {
+                    if (tasks.isEmpty()) EmptyState("Задач пока нет")
+                    tasks.forEach { RecordCard(it.name, it.description, "Позиция волонтёра", Workspace) }
+                }
+                "Смены" -> {
+                    if (shifts.isEmpty()) EmptyState("Смен пока нет")
+                    shifts.forEach { shift ->
+                        RecordCard(shift.name, shift.startAt + " — " + shift.endAt,
+                            shift.venueName + " · " + shift.roomName, Workspace)
+                        shift.positions.forEach { pos ->
+                            RecordCard("↳ " + pos.taskName, "Волонтёров: " + pos.assignedCount + " из " + pos.requiredCount,
+                                "Назначенные копируют время и место смены",
+                                if (pos.assignedCount < pos.requiredCount) NewYellow else Mint)
+                        }
+                    }
+                }
+                else -> {
+                    if (shifts.isEmpty()) EmptyState("Сначала создайте смену")
+                    shifts.forEach { shift ->
+                        Text(shift.name + " · " + shift.startAt + " — " + shift.endAt, color = Forest, fontWeight = FontWeight.Bold)
+                        shift.positions.forEach { pos ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(pos.taskName, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(pos.assignedCount.toString() + " / " + pos.requiredCount + " назначено", color = Muted, fontSize = 10.sp)
+                                }
+                                TextButton(onClick = {
+                                    pendingAssignmentShift = shift.id
+                                    pendingAssignmentPosition = pos.id
+                                    addAssignmentDialog = true
+                                }) { Text("Назначить") }
+                            }
+                        }
+                    }
+                }
             }
         }
-        InfoBanner(
-            "Статусы и сроки",
-            "Заявка проходит состояния: новая, назначена, в работе, ожидает, выполнена или отменена. Для найденной вещи фиксируются место и время, а при возврате владельцу — дата, время и имя получателя.",
-            Green
-        )
+    }
+    if (add) when (volunteersTab) {
+        "Волонтёры" -> PersonDialog("Новый волонтёр", { add = false }) { n, p, c -> runAction { InventoryStorage.addVolunteer(n,p,c); add=false } }
+        "Организаторы" -> PersonDialog("Новый организатор", { add = false }) { n, p, c -> runAction { InventoryStorage.addOrganizer(n,p,c); add=false } }
+        "Сотрудники" -> PersonDialog("Новый сотрудник", { add = false }) { n, p, c -> runAction { InventoryStorage.addEmployee(n,p,c); add=false } }
+        "Задачи" -> NameDescriptionDialog("Новая задача", { add = false }) { n, d -> runAction { InventoryStorage.addTask(n,d); add=false } }
+        "Смены" -> ShiftDialog(InventoryStorage.venues(), InventoryStorage.rooms(), tasks, { add = false }) { n,s,e,v,r,t,d ->
+            runAction { InventoryStorage.addShift(n,s,e,v,r,t,d); add=false }
+        }
+        "Назначения" -> AddAssignmentsDialog(shifts, volunteers, pendingAssignmentShift, pendingAssignmentPosition,
+            { add=false }) { s,p,v -> runAction { InventoryStorage.addAssignments(s,p,v); add=false } }
+    }
+    if (addAssignmentDialog) AddAssignmentsDialog(shifts, volunteers, pendingAssignmentShift, pendingAssignmentPosition,
+        { addAssignmentDialog=false }) { s,p,v ->
+            runAction { InventoryStorage.addAssignments(s,p,v); addAssignmentDialog=false }
+        }
+}
+
+@Composable
+private fun RequestsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
+    var tab by remember { mutableStateOf("Заявки") }
+    var add by remember { mutableStateOf(false) }
+    val requests = remember(refresh) { InventoryStorage.helpRequests() }
+    val types = remember(refresh) { InventoryStorage.helpWorkTypes() }
+    val venues = remember(refresh) { InventoryStorage.venues() }
+    val rooms = remember(refresh) { InventoryStorage.rooms() }
+    val people = remember(refresh) { InventoryStorage.responsibleOptions() }
+    val found = remember(refresh) { InventoryStorage.foundItems() }
+    Screen {
+        PageHeader("Заявки и бюро находок", "Обработка обращений, назначение ответственных и возврат вещей")
+        Panel("Рабочие списки", "Статусы заявок и бюро находок выбираются из фиксированных списков") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Tabs(listOf("Заявки", "Виды работ", "Бюро находок"), tab, { tab = it })
+                Spacer(Modifier.weight(1f))
+                PrimaryButton("+ Добавить") { add=true }
+            }
+            when(tab) {
+                "Заявки" -> {
+                    if(requests.isEmpty()) EmptyState("Заявок пока нет")
+                    requests.forEach { item ->
+                        RecordCard(item.workName, item.createdAt + " · срок: " + item.dueAt,
+                            item.venueName + " / " + item.roomName + " · " + item.responsibleName.ifBlank { "не назначен" } +
+                                " · " + item.responsiblePhone,
+                            when { item.status=="Выполнена" -> Mint; item.isUrgent -> UrgentRed; item.isOverdue -> OverdueOrange; else -> Workspace },
+                            trailing = {
+                                TextDropdown("Статус", item.status, HelpStatuses) { status ->
+                                    runAction { InventoryStorage.updateHelpRequestStatus(item.id,status) }
+                                }
+                            })
+                        if(item.description.isNotBlank()) Text(item.description,color=Muted,fontSize=11.sp,modifier=Modifier.padding(start=16.dp,bottom=8.dp))
+                    }
+                }
+                "Виды работ" -> {
+                    if(types.isEmpty()) EmptyState("Видов работ пока нет")
+                    types.forEach { RecordCard(it.name,it.description,"Вид работ для заявки",Workspace) }
+                }
+                else -> {
+                    if(found.isEmpty()) EmptyState("Найденных вещей пока нет")
+                    found.forEach { item ->
+                        RecordCard(item.name,item.foundAt + " · " + item.roomName,
+                            item.status + if(item.returnedTo.isBlank()) "" else " · Кому: " + item.returnedTo + " · " + item.returnedAt,
+                            if(item.status=="На хранении") NewYellow else Mint,
+                            trailing = {
+                                if(item.status=="На хранении") TextButton(onClick={
+                                    selectedFoundItemId=item.id;returnFoundDialog=true
+                                }) { Text("Вернуть") }
+                            })
+                        if(item.description.isNotBlank()) Text(item.description,color=Muted,fontSize=11.sp,modifier=Modifier.padding(start=16.dp,bottom=8.dp))
+                    }
+                }
+            }
+        }
+    }
+    if(add) when(tab) {
+        "Заявки" -> HelpRequestDialog(types,venues,rooms,people,{add=false}) { input ->
+            runAction { InventoryStorage.addHelpRequest(input);add=false }
+        }
+        "Виды работ" -> NameDescriptionDialog("Новый вид работ",{add=false}) { n,_ ->
+            runAction { InventoryStorage.addHelpWorkType(n);add=false }
+        }
+        else -> FoundItemDialog(rooms,{add=false}) { item ->
+            runAction { InventoryStorage.addFoundItem(item);add=false }
+        }
+    }
+    if(returnFoundDialog) {
+        val item=found.firstOrNull{it.id==selectedFoundItemId}
+        if(item!=null) ReturnFoundDialog(item.name,{returnFoundDialog=false}) { date,to ->
+            runAction { InventoryStorage.returnFoundItem(item.id,date,to);returnFoundDialog=false }
+        }
     }
 }
 
 @Composable
-private fun ReportsScreen() {
-    var period by remember { mutableStateOf("Месяц") }
-    var venue by remember { mutableStateOf("Все площадки") }
-    var room by remember { mutableStateOf("Все помещения") }
-
-    ScreenColumn {
-        PageHeader("Отчёты", "Сводные списки для контроля ресурсов и работы волонтёров")
-        Panel("Параметры отчёта", "Фильтры применяются к данным в отчётах") {
-            Text("Период", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            SectionTabs(listOf("Неделя", "Месяц", "Квартал", "Всё время"), period) { period = it }
-            Spacer(Modifier.height(12.dp))
-            Text("Площадка", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            SectionTabs(listOf("Все площадки", "Открытый берег", "Сосновая"), venue) { venue = it }
-            Spacer(Modifier.height(12.dp))
-            Text("Помещение", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            SectionTabs(listOf("Все помещения", "Большой зал", "Мастерская"), room) { room = it }
+private fun ReportsScreen(refresh:Int) {
+    val bookings=remember(refresh){InventoryStorage.bookings()}
+    val venues=remember(refresh){InventoryStorage.venues()}
+    val rooms=remember(refresh){InventoryStorage.rooms()}
+    val unfilled=remember(refresh){InventoryStorage.unfilledPositions()}
+    val things=remember(refresh){InventoryStorage.foundItems().filter{it.status=="На хранении"}}
+    val equipment=remember(refresh){InventoryStorage.equipmentProblems("Все")}
+    var venue by remember{mutableStateOf<Long?>(null)}
+    var room by remember{mutableStateOf<Long?>(null)}
+    var from by remember{mutableStateOf("")}
+    var to by remember{mutableStateOf("")}
+    var equipmentFilter by remember{mutableStateOf("Все")}
+    val venueName=venues.firstOrNull{it.id==venue}?.name
+    val roomName=rooms.firstOrNull{it.id==room}?.name
+    val filteredBookings=bookings.filter{
+        (venue==null||it.venueName==venueName)&&(room==null||it.roomName==roomName)&&
+            (from.isBlank()||it.startAt>=from)&&(to.isBlank()||it.startAt<=to+" 23:59")
+    }
+    val filteredEquipment=when(equipmentFilter){"Только неисправное"->equipment.filter{it.isBroken};"Только невозвращённое"->equipment.filter{it.isBooked};else->equipment}
+    Screen {
+        PageHeader("Отчёты","Операционные списки и фильтры для контроля мероприятия")
+        Panel("Незаполненные позиции","Можно перейти к назначению волонтёров") {
+            IdDropdown("Площадка",venue,venues.map{it.id to it.name},{venue=it},true)
+            val list=unfilled.filter{venue==null||it.venueName==venueName}
+            if(list.isEmpty()) EmptyState("Незаполненных позиций нет")
+            list.forEach{item->RecordCard(item.taskName+" · "+item.shiftName,item.venueName+" / "+item.roomName,
+                "Назначено "+item.assignedCount+" из "+item.requiredCount,NewYellow,
+                trailing={TextButton(onClick={volunteersTab="Назначения";currentSection=3}){Text("Открыть")}})}
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            StatCard("Незаполненные позиции", "4", "В выбранном периоде", Amber, Modifier.weight(1f))
-            StatCard("Невозвращённые вещи", "2", "Бюро находок", Blue, Modifier.weight(1f))
-            StatCard("Занято / неисправно", "3", "Единицы оборудования", Red, Modifier.weight(1f))
-            StatCard("Бронирования", "18", "Площадки и помещения", Green, Modifier.weight(1f))
+        Row(horizontalArrangement=Arrangement.spacedBy(14.dp)){
+            Panel("Невозвращённые вещи","Бюро находок",Modifier.weight(1f)){
+                if(things.isEmpty()) EmptyState("Все вещи возвращены")
+                things.forEach{RecordCard(it.name,it.foundAt,it.roomName,NewYellow)}
+            }
+            Panel("Оборудование","Неисправное и невозвращённое",Modifier.weight(1f)){
+                TextDropdown("Фильтр",equipmentFilter,listOf("Все","Только неисправное","Только невозвращённое")){equipmentFilter=it}
+                if(filteredEquipment.isEmpty()) EmptyState("Нет записей")
+                filteredEquipment.forEach{RecordCard(it.name,it.description,if(it.isBroken)"Неисправно" else "Не возвращено",if(it.isBroken)UrgentRed else OverdueOrange)}
+            }
         }
-        Panel("Доступные отчёты", "Состав отчётов соответствует задачам проекта") {
-            ReportRow("Незаполненные позиции волонтёров", "Смены, позиции и количество свободных мест", "4 позиции", Amber)
-            ReportRow("Вещи, которые ещё не возвращены", "Дата обнаружения, название, место хранения и статус", "2 вещи", Blue)
-            ReportRow("Занятое или неисправное оборудование", "Текущая занятость, состояние и место хранения", "3 единицы", Red)
-            ReportRow("Забронированные площадки и помещения", "Ресурс, интервал бронирования и получатель", "18 записей", Green)
+        Panel("Бронирования площадок и помещений","Фильтр по периоду, площадке и помещению"){
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Field("С даты (ГГГГ-ММ-ДД)",from,{from=it},Modifier.weight(1f))
+                Field("По дату (ГГГГ-ММ-ДД)",to,{to=it},Modifier.weight(1f))
+            }
+            IdDropdown("Площадка",venue,venues.map{it.id to it.name},{venue=it},true)
+            IdDropdown("Помещение",room,rooms.filter{venue==null||it.venueId==venue}.map{it.id to it.name},{room=it},true)
+            val list=filteredBookings.filter{it.resourceType!="equipment"}
+            if(list.isEmpty()) EmptyState("Нет бронирований по фильтрам")
+            list.forEach{RecordCard(it.resourceName,it.startAt+" — "+it.endAt,it.venueName+" · "+it.organizerName,if(it.closedAt==null)NewYellow else Workspace)}
         }
-        InfoBanner(
-            "Выбранные параметры",
-            "Период: $period · Площадка: $venue · Помещение: $room. Показатели формируются на основе локальных записей SQLite.",
-            Blue
-        )
     }
 }
 
 @Composable
 private fun SettingsScreen() {
-    ScreenColumn {
-        PageHeader("Настройки", "Параметры рабочего пространства и локального хранилища")
-        Panel("Рабочее пространство", "Основные сведения о проекте") {
-            SettingRow("Название организации", "Открытый берег", "Изменить")
-            SettingRow("Роль пользователя", "Организатор", "Назначена")
-            SettingRow("Формат времени", "24 часа", "Активен")
-            SettingRow("Язык интерфейса", "Русский", "Активен")
+    Screen {
+        PageHeader("Настройки","Локальное хранилище и правила работы")
+        Panel("Рабочее пространство"){
+            InfoLine("Организация","Открытый берег")
+            InfoLine("Язык","Русский")
+            InfoLine("Формат даты","ГГГГ-ММ-ДД ЧЧ:ММ")
         }
-        Panel("Правила работы", "Контроль бронирований и назначений") {
-            SettingRow("Проверка пересечений бронирований", "Не разрешать пересекающиеся интервалы одного ресурса", "Включено")
-            SettingRow("Блокировка неисправного оборудования", "Неисправные единицы недоступны для бронирования", "Включено")
-            SettingRow("Проверка занятости волонтёров", "Запрет назначений на пересекающиеся смены", "Включено")
-            SettingRow("Напоминания о возврате", "Контроль невозвращённого оборудования и вещей", "Включено")
+        Panel("База данных"){
+            InfoLine("Тип","SQLite")
+            InfoLine("Файл",InventoryStorage.databasePath())
+            InfoLine("Сохранение","Автоматически при добавлении или изменении записи")
         }
-        Panel("Данные приложения", "Сведения о текущем режиме") {
-            SettingRow("Режим", "Локальная база SQLite", "Активно")
-            SettingRow("Хранение", InventoryStorage.databasePath(), "SQLite")
-            SettingRow("Версия", "0.1 · Compose Multiplatform Desktop", "Информация")
+        Panel("Контроль целостности"){
+            InfoLine("Бронирования","Пересечения одного ресурса блокируются")
+            InfoLine("Оборудование","Неисправные единицы нельзя забронировать")
+            InfoLine("Назначения","Волонтёр не может работать в пересекающихся сменах")
+            InfoLine("Статусы","Фиксированные списки для заявок и бюро находок")
         }
-        InfoBanner(
-            "Постоянное хранение",
-            "Добавленные записи сохраняются в inventory.db и остаются доступными после перезапуска приложения. Файл базы находится в домашней папке пользователя.",
-            Amber
-        )
     }
-}
-
-
-private fun displayColor(key: String): Color = when (key.lowercase()) {
-    "red" -> Red
-    "amber" -> Amber
-    "blue" -> Blue
-    "muted" -> Muted
-    else -> Green
-}
-
-private fun statusColorKey(status: String): String = when {
-    status.contains("неисправ", ignoreCase = true) ||
-        status.contains("сроч", ignoreCase = true) ||
-        status.contains("просроч", ignoreCase = true) -> "red"
-    status.contains("ожида", ignoreCase = true) ||
-        status.contains("хранен", ignoreCase = true) ||
-        status.contains("не возвращ", ignoreCase = true) ||
-        status.contains("мест", ignoreCase = true) -> "amber"
-    status.contains("нов", ignoreCase = true) -> "blue"
-    status.contains("заверш", ignoreCase = true) ||
-        status.contains("возвращ", ignoreCase = true) -> "green"
-    else -> "green"
-}
-
-private fun loadDisplayRecords(category: String): List<DisplayRecord> =
-    InventoryStorage.loadRecords(category).map { record ->
-        DisplayRecord(
-            title = record.title,
-            detail = record.detail,
-            place = record.location,
-            status = record.status,
-            color = displayColor(record.colorKey),
-            id = record.id
-        )
-    }
-
-private fun defaultRecordStatus(category: String): String = when (category) {
-    "venues" -> "Активна"
-    "rooms" -> "Доступно"
-    "equipment" -> "Исправно"
-    "bookings" -> "Ожидает"
-    "volunteers" -> "Активен"
-    "positions" -> "Нужен 1"
-    "shifts" -> "Запланирована"
-    "assignments" -> "Назначен"
-    "help_requests" -> "Новая"
-    "found_items" -> "На хранении"
-    else -> "Новая"
-}
-
-private fun filterRecord(record: DisplayRecord, filter: String): Boolean = when (filter) {
-    "Активные" -> record.status.contains("Актив", ignoreCase = true) || record.status == "Ожидает"
-    "Не возвращено" -> record.status.contains("Не возвращено", ignoreCase = true)
-    "Завершённые" -> record.status.contains("Заверш", ignoreCase = true) ||
-        record.status.contains("Возвращён", ignoreCase = true)
-    "Новые" -> record.status == "Новая"
-    "Срочные" -> record.status.contains("Сроч", ignoreCase = true)
-    "Просроченные" -> record.status.contains("Просроч", ignoreCase = true)
-    "На хранении" -> record.status == "На хранении"
-    else -> true
 }
 
 @Composable
-private fun PersistentRecordList(
-    category: String,
-    filter: String = "Все",
-    limit: Int = 0
-) {
-    val records = remember(category) {
-        mutableStateListOf<DisplayRecord>().apply {
-            addAll(loadDisplayRecords(category))
+private fun VenueDialog(onDismiss:()->Unit,onSave:(String,String)->Unit){
+    var name by remember{mutableStateOf("")};var desc by remember{mutableStateOf("")}
+    FormDialog("Новая площадка",onDismiss,{Field("Наименование",name,{name=it});Field("Описание",desc,{desc=it},multiline=true)},
+        {onSave(name,desc)},name.isNotBlank())
+}
+@Composable
+private fun RoomDialog(venues:List<Venue>,onDismiss:()->Unit,onSave:(Long,String,String)->Unit){
+    var name by remember{mutableStateOf("")};var desc by remember{mutableStateOf("")};var venue by remember{mutableStateOf(venues.firstOrNull()?.id)}
+    FormDialog("Новое помещение",onDismiss,{IdDropdown("Площадка",venue,venues.map{it.id to it.name},{venue=it});Field("Наименование",name,{name=it});Field("Описание",desc,{desc=it},multiline=true)},
+        {if(venue!=null)onSave(venue!!,name,desc)},name.isNotBlank()&&venue!=null)
+}
+@Composable
+private fun EquipmentDialog(onDismiss:()->Unit,onSave:(String,Boolean,String)->Unit){
+    var name by remember{mutableStateOf("")};var broken by remember{mutableStateOf(false)};var desc by remember{mutableStateOf("")}
+    FormDialog("Новое оборудование",onDismiss,{Field("Наименование",name,{name=it});Row(verticalAlignment=Alignment.CenterVertically){Checkbox(broken,{broken=it});Text("Неисправно",color=Ink,fontSize=12.sp)};Field("Описание",desc,{desc=it},multiline=true)},
+        {onSave(name,broken,desc)},name.isNotBlank())
+}
+@Composable
+private fun BookingDialog(onDismiss:()->Unit,onSave:(String,Long,String,String,Long,String)->Unit){
+    var type by remember{mutableStateOf("Помещение")};var resource by remember{mutableStateOf<Long?>(null)}
+    var organiser by remember{mutableStateOf(InventoryStorage.organizers().firstOrNull()?.id)}
+    var start by remember{mutableStateOf("")};var end by remember{mutableStateOf("")};var comment by remember{mutableStateOf("")}
+    val resources=when(type){
+        "Площадка"->InventoryStorage.venues().map{it.id to it.name}
+        "Оборудование"->InventoryStorage.equipment().filter{!it.isBroken}.map{it.id to it.name}
+        else->InventoryStorage.rooms().map{it.id to it.name+" · "+it.venueName}
+    }
+    val organisers=InventoryStorage.organizers()
+    FormDialog("Новое бронирование",onDismiss,{
+        TextDropdown("Что бронируется",type,listOf("Площадка","Помещение","Оборудование")){type=it;resource=null}
+        IdDropdown("Ресурс",resource,resources,{resource=it})
+        IdDropdown("Получатель",organiser,organisers.map{it.id to it.name},{organiser=it})
+        Field("Дата и время выдачи",start,{start=it},placeholder="2027-01-03 09:00")
+        Field("Дата и время окончания",end,{end=it},placeholder="2027-01-03 12:00")
+        Field("Комментарий",comment,{comment=it},multiline=true)
+        Text("Формат: ГГГГ-ММ-ДД ЧЧ:ММ",color=Muted,fontSize=10.sp)
+    },{if(resource!=null&&organiser!=null)onSave(when(type){"Площадка"->"venue";"Помещение"->"room";else->"equipment"},resource!!,start,end,organiser!!,comment)},
+        resource!=null&&organiser!=null&&start.isNotBlank()&&end.isNotBlank())
+}
+@Composable
+private fun PersonDialog(title:String,onDismiss:()->Unit,onSave:(String,String,String)->Unit){
+    var name by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var comment by remember{mutableStateOf("")}
+    FormDialog(title,onDismiss,{Field("ФИО",name,{name=it});Field("Телефон",phone,{phone=it});Field("Комментарий",comment,{comment=it},multiline=true)},
+        {onSave(name,phone,comment)},name.isNotBlank())
+}
+@Composable
+private fun NameDescriptionDialog(title:String,onDismiss:()->Unit,onSave:(String,String)->Unit){
+    var name by remember{mutableStateOf("")};var desc by remember{mutableStateOf("")}
+    FormDialog(title,onDismiss,{Field("Наименование",name,{name=it});Field("Описание",desc,{desc=it},multiline=true)},
+        {onSave(name,desc)},name.isNotBlank())
+}
+@Composable
+private fun ShiftDialog(venues:List<Venue>,rooms:List<Room>,tasks:List<Task>,onDismiss:()->Unit,
+    onSave:(String,String,String,Long,Long?,List<Long>,String)->Unit){
+    var name by remember{mutableStateOf("")};var start by remember{mutableStateOf("")};var end by remember{mutableStateOf("")}
+    var venue by remember{mutableStateOf(venues.firstOrNull()?.id)};var room by remember{mutableStateOf<Long?>(null)}
+    var desc by remember{mutableStateOf("")};var selected by remember{mutableStateOf(setOf<Long>())}
+    FormDialog("Новая смена",onDismiss,{
+        Field("Наименование",name,{name=it});Field("Начало",start,{start=it},placeholder="2027-01-03 09:00");Field("Окончание",end,{end=it},placeholder="2027-01-03 13:00")
+        IdDropdown("Площадка",venue,venues.map{it.id to it.name},{venue=it;room=null})
+        IdDropdown("Помещение",room,rooms.filter{it.venueId==venue}.map{it.id to it.name},{room=it},true)
+        Text("Позиции волонтёров",color=Forest,fontWeight=FontWeight.SemiBold,fontSize=12.sp)
+        tasks.forEach{task->Row(verticalAlignment=Alignment.CenterVertically){Checkbox(task.id in selected,{selected=if(it)selected+task.id else selected-task.id});Column{Text(task.name,color=Ink,fontSize=12.sp);Text(task.description,color=Muted,fontSize=10.sp)}}}
+        Field("Описание",desc,{desc=it},multiline=true)
+    },{if(venue!=null)onSave(name,start,end,venue!!,room,selected.toList(),desc)},
+        name.isNotBlank()&&start.isNotBlank()&&end.isNotBlank()&&venue!=null&&selected.isNotEmpty())
+}
+@Composable
+private fun AddAssignmentsDialog(shifts:List<Shift>,volunteers:List<Person>,presetShift:Long?,presetPosition:Long?,
+    onDismiss:()->Unit,onSave:(Long,Long,List<Long>)->Unit){
+    var shift by remember{mutableStateOf(presetShift?:shifts.firstOrNull()?.id)}
+    var position by remember{mutableStateOf(presetPosition)}
+    var chosen by remember{mutableStateOf(setOf<Long>())}
+    val current=shifts.firstOrNull{it.id==shift};val positions=current?.positions?:emptyList()
+    FormDialog("Назначение волонтёров",onDismiss,{
+        IdDropdown("Смена",shift,shifts.map{it.id to it.name+" · "+it.startAt},{shift=it;position=shifts.firstOrNull{s->s.id==it}?.positions?.firstOrNull()?.id;chosen=emptySet()})
+        IdDropdown("Позиция",position,positions.map{it.id to it.taskName},{position=it})
+        Text("Для одной позиции можно выбрать нескольких волонтёров.",color=Muted,fontSize=10.sp)
+        volunteers.forEach{person->Row(verticalAlignment=Alignment.CenterVertically){Checkbox(person.id in chosen,{chosen=if(it)chosen+person.id else chosen-person.id});Column{Text(person.name,color=Ink,fontSize=12.sp);Text(person.phone,color=Muted,fontSize=10.sp)}}}
+    },{if(shift!=null&&position!=null)onSave(shift!!,position!!,chosen.toList())},
+        shift!=null&&position!=null&&chosen.isNotEmpty())
+}
+@Composable
+private fun HelpRequestDialog(types:List<Task>,venues:List<Venue>,rooms:List<Room>,responsible:List<ResponsibleOption>,
+    onDismiss:()->Unit,onSave:(HelpRequestInput)->Unit){
+    var created by remember{mutableStateOf("")};var status by remember{mutableStateOf("Новая")}
+    var work by remember{mutableStateOf(types.firstOrNull()?.id)};var venue by remember{mutableStateOf(venues.firstOrNull()?.id)}
+    var room by remember{mutableStateOf<Long?>(null)};var due by remember{mutableStateOf("")};var urgent by remember{mutableStateOf(false)}
+    var personKey by remember{mutableStateOf("none")};var description by remember{mutableStateOf("")}
+    val person=responsible.firstOrNull{it.type+":"+it.id==personKey}
+    FormDialog("Новая заявка на помощь",onDismiss,{
+        Field("Дата и время регистрации",created,{created=it},placeholder="2027-01-03 09:00")
+        TextDropdown("Статус",status,HelpStatuses,{status=it})
+        IdDropdown("Вид работ",work,types.map{it.id to it.name},{work=it})
+        IdDropdown("Площадка",venue,venues.map{it.id to it.name},{venue=it;room=null})
+        IdDropdown("Помещение",room,rooms.filter{it.venueId==venue}.map{it.id to it.name},{room=it},true)
+        Field("Ожидаемая дата выполнения",due,{due=it},placeholder="2027-01-03 16:00")
+        Row(verticalAlignment=Alignment.CenterVertically){Checkbox(urgent,{urgent=it});Text("Срочная заявка",color=Ink,fontSize=12.sp)}
+        PairDropdown("Ответственный",personKey,listOf("none" to "Не назначен")+responsible.map{(it.type+":"+it.id) to (it.name+" · "+if(it.type=="employee")"сотрудник" else "волонтёр")},{personKey=it})
+        Text("Телефон ответственного: "+(person?.phone?: "не указан"),color=Muted,fontSize=11.sp)
+        Field("Описание",description,{description=it},multiline=true)
+    },{if(work!=null&&venue!=null)onSave(HelpRequestInput(created,status,work!!,venue!!,room,due,urgent,person?.type,person?.id,description))},
+        created.isNotBlank()&&due.isNotBlank()&&work!=null&&venue!=null)
+}
+@Composable
+private fun FoundItemDialog(rooms:List<Room>,onDismiss:()->Unit,onSave:(FoundItemInput)->Unit){
+    var foundAt by remember{mutableStateOf("")};var name by remember{mutableStateOf("")};var room by remember{mutableStateOf<Long?>(null)}
+    var desc by remember{mutableStateOf("")};var status by remember{mutableStateOf("На хранении")}
+    var returnedAt by remember{mutableStateOf("")};var returnedTo by remember{mutableStateOf("")}
+    FormDialog("Регистрация найденной вещи",onDismiss,{
+        Field("Дата и время обнаружения",foundAt,{foundAt=it},placeholder="2027-01-03 09:00")
+        Field("Название",name,{name=it})
+        IdDropdown("Помещение",room,rooms.map{it.id to it.name+" · "+it.venueName},{room=it},true)
+        Field("Описание",desc,{desc=it},multiline=true)
+        TextDropdown("Статус",status,FoundStatuses,{status=it})
+        if(status=="Возвращена владельцу"){Field("Дата и время возврата",returnedAt,{returnedAt=it});Field("Кому возвращена",returnedTo,{returnedTo=it})}
+    },{onSave(FoundItemInput(foundAt,name,room,desc,status,if(status=="Возвращена владельцу")returnedAt else null,if(status=="Возвращена владельцу")returnedTo else ""))},
+        foundAt.isNotBlank()&&name.isNotBlank()&&(status=="На хранении"||(returnedAt.isNotBlank()&&returnedTo.isNotBlank())))
+}
+@Composable
+private fun ReturnFoundDialog(name:String,onDismiss:()->Unit,onSave:(String,String)->Unit){
+    var date by remember{mutableStateOf("")};var person by remember{mutableStateOf("")}
+    FormDialog("Возврат вещи: "+name,onDismiss,{Field("Дата и время возврата",date,{date=it});Field("Кому возвращена",person,{person=it})},
+        {onSave(date,person)},date.isNotBlank()&&person.isNotBlank())
+}
+
+@Composable
+private fun FormDialog(title:String,onDismiss:()->Unit,content:@Composable ColumnScope.()->Unit,onSave:()->Unit,enabled:Boolean){
+    AlertDialog(onDismissRequest=onDismiss,title={Text(title,color=Ink,fontWeight=FontWeight.Bold)},
+        text={Column(Modifier.fillMaxWidth().heightIn(max=570.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement=Arrangement.spacedBy(9.dp),content=content)},
+        confirmButton={TextButton(enabled=enabled,onClick=onSave){Text("Сохранить",color=Forest)}},
+        dismissButton={TextButton(onClick=onDismiss){Text("Отмена",color=Muted)}})
+}
+@Composable
+private fun Field(label:String,value:String,onValueChange:(String)->Unit,modifier:Modifier=Modifier,multiline:Boolean=false,placeholder:String=""){
+    OutlinedTextField(value,onValueChange,label={Text(label)},placeholder={if(placeholder.isNotBlank())Text(placeholder)},
+        modifier=modifier.fillMaxWidth(),singleLine=!multiline,minLines=if(multiline)3 else 1,maxLines=if(multiline)5 else 1)
+}
+@Composable
+private fun IdDropdown(label:String,selected:Long?,options:List<Pair<Long,String>>,onSelected:(Long?)->Unit,
+    allowNone:Boolean=false,modifier:Modifier=Modifier){
+    var expanded by remember{mutableStateOf(false)}
+    val value=options.firstOrNull{it.first==selected}?.second?:if(allowNone)"Не выбрано" else ""
+    Box(modifier.fillMaxWidth()){
+        OutlinedTextField(value,{},label={Text(label)},readOnly=true,trailingIcon={Text("▾",color=Forest)},
+            modifier=Modifier.fillMaxWidth().clickable{expanded=true},singleLine=true)
+        DropdownMenu(expanded,{expanded=false}){
+            if(allowNone)DropdownMenuItem(text={Text("Не выбрано")},onClick={onSelected(null);expanded=false})
+            options.forEach{op->DropdownMenuItem(text={Text(op.second)},onClick={onSelected(op.first);expanded=false})}
         }
     }
-    var showDialog by remember(category) { mutableStateOf(false) }
-    val visible = records.filter { filterRecord(it, filter) }
-        .let { if (limit > 0) it.take(limit) else it }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text("Записей: " + records.size, color = Muted, fontSize = 10.sp)
-        Button(
-            onClick = { showDialog = true },
-            shape = RoundedCornerShape(9.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Mint,
-                contentColor = Forest
-            )
-        ) {
-            Text("+ Добавить запись", fontSize = 11.sp)
+}
+@Composable
+private fun TextDropdown(label:String,selected:String,options:List<String>,onSelected:(String)->Unit,modifier:Modifier=Modifier){
+    PairDropdown(label,selected,options.map{it to it},onSelected,modifier)
+}
+@Composable
+private fun PairDropdown(label:String,selected:String,options:List<Pair<String,String>>,onSelected:(String)->Unit,modifier:Modifier=Modifier){
+    var expanded by remember{mutableStateOf(false)}
+    val shown=options.firstOrNull{it.first==selected}?.second?:selected
+    Box(modifier.fillMaxWidth()){
+        OutlinedTextField(shown,{},label={Text(label)},readOnly=true,trailingIcon={Text("▾",color=Forest)},
+            modifier=Modifier.fillMaxWidth().clickable{expanded=true},singleLine=true)
+        DropdownMenu(expanded,{expanded=false}){
+            options.forEach{op->DropdownMenuItem(text={Text(op.second)},onClick={onSelected(op.first);expanded=false})}
         }
     }
-
-    if (visible.isEmpty()) {
-        EmptyState("Записей пока нет")
-    } else {
-        visible.forEach { RecordRow(it) }
+}
+@Composable
+private fun Tabs(options:List<String>,selected:String,onSelect:(String)->Unit){
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        options.forEach{option->Box(Modifier.background(if(option==selected)Forest else Workspace,RoundedCornerShape(9.dp))
+            .clickable{onSelect(option)}.padding(horizontal=10.dp,vertical=8.dp),contentAlignment=Alignment.Center){
+            Text(option,color=if(option==selected)Color.White else Forest,fontSize=10.sp,
+                fontWeight=if(option==selected)FontWeight.SemiBold else FontWeight.Normal)
+        }}
     }
-
-    if (showDialog) {
-        AddRecordDialog(
-            category = category,
-            onDismiss = { showDialog = false },
-            onSave = { record ->
-                val id = InventoryStorage.insertRecord(record)
-                records.add(
-                    DisplayRecord(
-                        title = record.title,
-                        detail = record.detail,
-                        place = record.location,
-                        status = record.status,
-                        color = displayColor(record.colorKey),
-                        id = id
-                    )
-                )
-                showDialog = false
+}
+@Composable
+private fun PrimaryButton(label:String,onClick:()->Unit){
+    Button(onClick,shape=RoundedCornerShape(10.dp),colors=ButtonDefaults.buttonColors(containerColor=Forest,contentColor=Color.White),
+        contentPadding=PaddingValues(horizontal=14.dp,vertical=8.dp)){Text(label,fontSize=11.sp)}
+}
+@Composable
+private fun Screen(content:@Composable ColumnScope.()->Unit){
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(26.dp),
+        verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
+}
+@Composable
+private fun PageHeader(title:String,subtitle:String){
+    Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Text(title,color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold)
+        Text(subtitle,color=Muted,fontSize=12.sp)
+    }
+}
+@Composable
+private fun Panel(title:String,subtitle:String?=null,modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
+    Column(modifier.fillMaxWidth().background(Color.White,RoundedCornerShape(17.dp)).padding(17.dp),
+        verticalArrangement=Arrangement.spacedBy(11.dp)){
+        Text(title,color=Ink,fontSize=15.sp,fontWeight=FontWeight.Bold)
+        if(subtitle!=null)Text(subtitle,color=Muted,fontSize=10.sp)
+        content()
+    }
+}
+@Composable
+private fun StatTile(label:String,value:String,accent:Color,modifier:Modifier=Modifier){
+    Column(modifier.background(Color.White,RoundedCornerShape(15.dp)).padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Text(label,color=Muted,fontSize=10.sp);Text(value,color=Ink,fontSize=24.sp,fontWeight=FontWeight.Bold)
+        Box(Modifier.width(26.dp).height(3.dp).background(accent,RoundedCornerShape(2.dp)))
+    }
+}
+@Composable
+private fun RecordCard(title:String,detail:String,extra:String,color:Color,trailing:@Composable RowScope.()->Unit={}){
+    Row(Modifier.fillMaxWidth().background(color,RoundedCornerShape(12.dp)).padding(horizontal=12.dp,vertical=10.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+            Text(title,color=Ink,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+            if(detail.isNotBlank())Text(detail,color=Muted,fontSize=10.sp)
+            if(extra.isNotBlank())Text(extra,color=ForestLight,fontSize=10.sp)
+        }
+        trailing()
+    }
+}
+@Composable
+private fun InfoLine(label:String,value:String){
+    Column(Modifier.fillMaxWidth().padding(vertical=4.dp)){
+        Text(label,color=Muted,fontSize=10.sp);Text(value,color=Ink,fontSize=12.sp,fontWeight=FontWeight.Medium)
+    }
+}
+@Composable
+private fun EmptyState(message:String){
+    Box(Modifier.fillMaxWidth().padding(18.dp),contentAlignment=Alignment.Center){Text(message,color=Muted,fontSize=11.sp)}
+}
+@Composable
+private fun WavesLogo(){
+    androidx.compose.foundation.Canvas(Modifier.size(width=48.dp,height=34.dp)){
+        repeat(3){row->
+            val y=size.height*(row+0.5f)/3f
+            val path=androidx.compose.ui.graphics.Path().apply{
+                moveTo(0f,y);cubicTo(size.width*0.18f,y-5.dp.toPx(),size.width*0.3f,y-5.dp.toPx(),size.width*0.48f,y)
+                cubicTo(size.width*0.68f,y+5.dp.toPx(),size.width*0.82f,y+5.dp.toPx(),size.width,y)
             }
-        )
-    }
-}
-
-@Composable
-private fun AddRecordDialog(
-    category: String,
-    onDismiss: () -> Unit,
-    onSave: (InventoryRecord) -> Unit
-) {
-    var title by remember(category) { mutableStateOf("") }
-    var detail by remember(category) { mutableStateOf("") }
-    var location by remember(category) { mutableStateOf("") }
-    var status by remember(category) { mutableStateOf(defaultRecordStatus(category)) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Новая запись", color = Ink, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = when (category) {
-                        "venues" -> "Площадка"
-                        "rooms" -> "Помещение"
-                        "equipment" -> "Оборудование"
-                        "bookings" -> "Бронирование"
-                        "volunteers" -> "Волонтёр"
-                        "positions" -> "Позиция"
-                        "shifts" -> "Смена"
-                        "assignments" -> "Назначение"
-                        "help_requests" -> "Заявка на помощь"
-                        "found_items" -> "Найденная вещь"
-                        else -> "Запись"
-                    },
-                    color = Muted,
-                    fontSize = 11.sp
-                )
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Название") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = detail,
-                    onValueChange = { detail = it },
-                    label = { Text("Описание") },
-                    minLines = 2,
-                    maxLines = 3
-                )
-                OutlinedTextField(
-                    value = location,
-                    onValueChange = { location = it },
-                    label = { Text("Место / площадка") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = status,
-                    onValueChange = { status = it },
-                    label = { Text("Статус") },
-                    singleLine = true
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = title.isNotBlank(),
-                onClick = {
-                    onSave(
-                        InventoryRecord(
-                            category = category,
-                            title = title.trim(),
-                            detail = detail.trim(),
-                            location = location.trim(),
-                            status = status.trim().ifBlank { defaultRecordStatus(category) },
-                            colorKey = statusColorKey(status)
-                        )
-                    )
-                }
-            ) {
-                Text("Сохранить", color = Forest)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Отмена", color = Muted)
-            }
-        }
-    )
-}
-
-@Composable
-private fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(28.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-        content = content
-    )
-}
-
-@Composable
-private fun PageHeader(title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(title, color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text(subtitle, color = Muted, fontSize = 13.sp)
-    }
-}
-
-@Composable
-private fun StatCard(
-    label: String,
-    value: String,
-    caption: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .background(CardColor, RoundedCornerShape(16.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Text(label, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-        Text(value, color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(7.dp).background(accent, CircleShape))
-            Text(caption, color = Muted, fontSize = 10.sp)
+            drawPath(path,Color(0xFF72D5D5),style=androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(),
+                cap=androidx.compose.ui.graphics.StrokeCap.Round))
         }
     }
 }
-
 @Composable
-private fun Panel(
-    title: String,
-    subtitle: String? = null,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        modifier = modifier
-            .background(CardColor, RoundedCornerShape(18.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                if (subtitle != null) Text(subtitle, color = Muted, fontSize = 11.sp)
-            }
-            content()
-        }
-    )
-}
-
-@Composable
-private fun SectionTabs(items: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        items.forEach { item ->
-            Box(
-                modifier = Modifier
-                    .background(if (item == selected) Forest else Workspace, RoundedCornerShape(9.dp))
-                    .clickable { onSelect(item) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    item,
-                    color = if (item == selected) Color.White else Forest,
-                    fontSize = 11.sp,
-                    fontWeight = if (item == selected) FontWeight.SemiBold else FontWeight.Normal
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecordRow(record: DisplayRecord) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Workspace, RoundedCornerShape(12.dp))
-            .padding(horizontal = 13.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(Modifier.size(8.dp).background(record.color, CircleShape))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(record.title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(record.detail, color = Muted, fontSize = 10.sp)
-            Text(record.place, color = ForestLight, fontSize = 10.sp)
-        }
-        Tag(record.status, record.color)
-    }
-}
-
-@Composable
-private fun Tag(text: String, color: Color) {
-    Box(
-        modifier = Modifier
-            .background(color.copy(alpha = 0.13f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 9.dp, vertical = 6.dp)
-    ) {
-        Text(text, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun MetricLine(label: String, value: String, color: Color) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(7.dp).background(color, CircleShape))
-        Text(label, modifier = Modifier.weight(1f).padding(start = 9.dp), color = Ink, fontSize = 11.sp)
-        Text(value, color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun ReportRow(title: String, description: String, count: String, color: Color) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Workspace, RoundedCornerShape(12.dp))
-            .padding(13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(Modifier.size(34.dp).background(color.copy(alpha = 0.14f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            Text("▤", color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(description, color = Muted, fontSize = 10.sp)
-        }
-        Tag(count, color)
-    }
-}
-
-@Composable
-private fun SettingRow(title: String, description: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(description, color = Muted, fontSize = 10.sp)
-        }
-        Tag(value, Green)
-    }
-}
-
-@Composable
-private fun InfoBanner(title: String, message: String, accent: Color) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(accent.copy(alpha = 0.09f), RoundedCornerShape(14.dp))
-            .padding(15.dp),
-        horizontalArrangement = Arrangement.spacedBy(11.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Box(Modifier.size(8.dp).padding(top = 3.dp).background(accent, CircleShape))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(message, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-        }
-    }
-}
-
-@Composable
-private fun EmptyState(message: String) {
-    Box(
-        modifier = Modifier.fillMaxWidth().padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(message, color = Muted, fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun NavigationIcon(index: Int, color: Color = Forest) {
-    Canvas(modifier = Modifier.size(22.dp)) {
-        val stroke = 1.8.dp.toPx()
-        val left = size.width * 0.12f
-        val top = size.height * 0.12f
-        val right = size.width * 0.88f
-        val bottom = size.height * 0.88f
-
-        when (index) {
-            0 -> {
-                val roof = Path().apply {
-                    moveTo(left, size.height * 0.48f)
-                    lineTo(size.width * 0.5f, top)
-                    lineTo(right, size.height * 0.48f)
-                }
-                drawPath(roof, color, style = Stroke(stroke, cap = StrokeCap.Round))
-                drawLine(color, Offset(size.width * 0.25f, size.height * 0.43f), Offset(size.width * 0.25f, bottom), stroke)
-                drawLine(color, Offset(size.width * 0.75f, size.height * 0.43f), Offset(size.width * 0.75f, bottom), stroke)
-                drawLine(color, Offset(size.width * 0.25f, bottom), Offset(size.width * 0.75f, bottom), stroke)
-            }
-            1 -> {
-                drawRect(color, Offset(size.width * 0.12f, size.height * 0.18f), androidx.compose.ui.geometry.Size(size.width * 0.32f, size.height * 0.28f), style = Stroke(stroke))
-                drawRect(color, Offset(size.width * 0.56f, size.height * 0.18f), androidx.compose.ui.geometry.Size(size.width * 0.32f, size.height * 0.28f), style = Stroke(stroke))
-                drawRect(color, Offset(size.width * 0.12f, size.height * 0.56f), androidx.compose.ui.geometry.Size(size.width * 0.32f, size.height * 0.28f), style = Stroke(stroke))
-                drawRect(color, Offset(size.width * 0.56f, size.height * 0.56f), androidx.compose.ui.geometry.Size(size.width * 0.32f, size.height * 0.28f), style = Stroke(stroke))
-            }
-            2 -> {
-                drawRoundRect(color, Offset(size.width * 0.12f, size.height * 0.2f), androidx.compose.ui.geometry.Size(size.width * 0.76f, size.height * 0.68f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(stroke), style = Stroke(stroke))
-                drawLine(color, Offset(size.width * 0.12f, size.height * 0.42f), Offset(size.width * 0.88f, size.height * 0.42f), stroke)
-                drawLine(color, Offset(size.width * 0.32f, size.height * 0.1f), Offset(size.width * 0.32f, size.height * 0.3f), stroke)
-                drawLine(color, Offset(size.width * 0.68f, size.height * 0.1f), Offset(size.width * 0.68f, size.height * 0.3f), stroke)
-            }
-            3 -> {
-                drawCircle(color, radius = size.width * 0.16f, center = Offset(size.width * 0.5f, size.height * 0.3f), style = Stroke(stroke))
-                val body = Path().apply {
-                    moveTo(size.width * 0.16f, bottom)
-                    cubicTo(size.width * 0.16f, size.height * 0.56f, size.width * 0.32f, size.height * 0.5f, size.width * 0.5f, size.height * 0.5f)
-                    cubicTo(size.width * 0.68f, size.height * 0.5f, size.width * 0.84f, size.height * 0.56f, size.width * 0.84f, bottom)
-                }
-                drawPath(body, color, style = Stroke(stroke, cap = StrokeCap.Round))
-            }
-            4 -> {
-                drawRoundRect(color, Offset(size.width * 0.13f, size.height * 0.15f), androidx.compose.ui.geometry.Size(size.width * 0.74f, size.height * 0.7f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(stroke * 2), style = Stroke(stroke))
-                drawLine(color, Offset(size.width * 0.28f, size.height * 0.4f), Offset(size.width * 0.72f, size.height * 0.4f), stroke)
-                drawLine(color, Offset(size.width * 0.28f, size.height * 0.58f), Offset(size.width * 0.62f, size.height * 0.58f), stroke)
-            }
-            5 -> {
-                drawLine(color, Offset(size.width * 0.15f, bottom), Offset(size.width * 0.15f, top), stroke)
-                drawLine(color, Offset(size.width * 0.15f, bottom), Offset(right, bottom), stroke)
-                drawLine(color, Offset(size.width * 0.28f, size.height * 0.68f), Offset(size.width * 0.48f, size.height * 0.48f), stroke * 1.5f)
-                drawLine(color, Offset(size.width * 0.48f, size.height * 0.48f), Offset(size.width * 0.68f, size.height * 0.58f), stroke * 1.5f)
-                drawLine(color, Offset(size.width * 0.68f, size.height * 0.58f), Offset(size.width * 0.87f, size.height * 0.25f), stroke * 1.5f)
-            }
-            else -> {
-                drawCircle(color, radius = size.width * 0.22f, style = Stroke(stroke))
-                drawCircle(color, radius = size.width * 0.08f)
-                repeat(8) { i ->
-                    val angle = i * (Math.PI / 4.0)
-                    val inner = size.width * 0.29f
-                    val outer = size.width * 0.42f
-                    val cx = size.width / 2f
-                    val cy = size.height / 2f
-                    drawLine(
-                        color,
-                        Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner),
-                        Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer),
-                        stroke,
-                        cap = StrokeCap.Round
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WavesLogo(
-    modifier: Modifier = Modifier,
-    color: Color = Teal
-) {
-    Canvas(modifier = modifier.size(width = 52.dp, height = 36.dp)) {
-        val strokeWidth = 3.5.dp.toPx()
-        val waveHeight = size.height / 3f
-        repeat(3) { index ->
-            val y = waveHeight * (index + 0.5f)
-            val path = Path().apply {
-                moveTo(0f, y)
-                cubicTo(
-                    size.width * 0.16f, y - waveHeight * 0.55f,
-                    size.width * 0.25f, y - waveHeight * 0.55f,
-                    size.width * 0.42f, y
-                )
-                cubicTo(
-                    size.width * 0.58f, y + waveHeight * 0.55f,
-                    size.width * 0.68f, y + waveHeight * 0.55f,
-                    size.width, y
-                )
-            }
-            drawPath(path, color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
-        }
-    }
+private fun NavigationIcon(index:Int){
+    Text(listOf("⌂","▦","▣","♙","☷","▤","⚙")[index],color=Forest,fontSize=19.sp,fontWeight=FontWeight.Bold)
 }

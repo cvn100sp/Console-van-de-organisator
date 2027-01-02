@@ -20,6 +20,7 @@ kotlin {
         val desktopMain by getting {
             dependencies {
                 implementation(compose.desktop.currentOs)
+                implementation("org.xerial:sqlite-jdbc:3.50.3.0")
             }
         }
     }
