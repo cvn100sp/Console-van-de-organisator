@@ -96,7 +96,7 @@ fun App() {
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 when (currentSection) {
-                    0 -> DashboardScreen(refresh)
+                    0 -> DashboardScreen(refresh, ::runAction)
                     1 -> ResourcesScreen(refresh, ::runAction)
                     2 -> BookingsScreen(refresh, ::runAction)
                     3 -> VolunteersScreen(refresh, ::runAction)
@@ -116,11 +116,13 @@ fun App() {
 }
 
 @Composable
-private fun DashboardScreen(refresh: Int) {
+private fun DashboardScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
+    var addRequestDialog by remember { mutableStateOf(false) }
     val requests = remember(refresh) { InventoryStorage.dashboardHelpRequests() }
     val venues = remember(refresh) { InventoryStorage.venues() }
     val rooms = remember(refresh) { InventoryStorage.rooms() }
     val people = remember(refresh) { InventoryStorage.responsibleOptions() }
+    val workTypes = remember(refresh) { InventoryStorage.helpWorkTypes() }
     val unfilled = remember(refresh) { InventoryStorage.unfilledPositions() }
     val found = remember(refresh) { InventoryStorage.foundItems().filter { it.status == "На хранении" } }
     val equipment = remember(refresh) { InventoryStorage.equipmentProblems("Все") }
@@ -145,6 +147,9 @@ private fun DashboardScreen(refresh: Int) {
             StatTile("Свободные позиции", unfilled.size.toString(), Green, Modifier.weight(1f))
         }
         Panel("Заявки на помощь", "Выполненные и отменённые заявки скрыты. Без ответственного отображаются первыми.") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                PrimaryButton("+ Новая заявка") { addRequestDialog = true }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IdDropdown("Площадка", venueFilter, venues.map { it.id to it.name }, { venueFilter = it }, true, Modifier.weight(1f))
                 IdDropdown("Помещение", roomFilter, rooms.filter { venueFilter == null || it.venueId == venueFilter }.map { it.id to it.name },
@@ -194,6 +199,14 @@ private fun DashboardScreen(refresh: Int) {
             bookings.take(8).forEach {
                 RecordCard(it.resourceName, it.startAt + " — " + it.endAt,
                     it.resourceTypeLabel + " · " + it.organizerName, Workspace)
+            }
+        }
+    }
+    if (addRequestDialog) {
+        HelpRequestDialog(null, workTypes, venues, rooms, people, { addRequestDialog = false }) { input ->
+            runAction {
+                InventoryStorage.addHelpRequest(input)
+                addRequestDialog = false
             }
         }
     }
