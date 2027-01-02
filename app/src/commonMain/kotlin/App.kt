@@ -102,7 +102,7 @@ fun App() {
                     3 -> VolunteersScreen(refresh, ::runAction)
                     4 -> RequestsScreen(refresh, ::runAction)
                     5 -> ReportsScreen(refresh)
-                    else -> SettingsScreen()
+                    else -> SettingsScreen(refresh, ::runAction)
                 }
             }
         }
@@ -527,13 +527,33 @@ private fun ReportsScreen(refresh:Int) {
 }
 
 @Composable
-private fun SettingsScreen() {
+private fun SettingsScreen(refresh: Int, runAction: (() -> Unit) -> Unit) {
+    val responsible = remember(refresh) { InventoryStorage.responsibleDirectory() }
     Screen {
         PageHeader("Настройки","Локальное хранилище и правила работы")
         Panel("Рабочее пространство"){
             InfoLine("Организация","Открытый берег")
             InfoLine("Язык","Русский")
             InfoLine("Формат даты","ГГГГ-ММ-ДД ЧЧ:ММ")
+        }
+        Panel("Ответственные для заявок", "Список формируется из сотрудников и волонтёров. Включите тех, кто должен быть доступен при назначении заявки.") {
+            if (responsible.isEmpty()) EmptyState("Сначала добавьте сотрудников или волонтёров в соответствующем разделе")
+            responsible.forEach { person ->
+                RecordCard(
+                    person.name,
+                    person.phone,
+                    if (person.type == "employee") "Сотрудник" else "Волонтёр",
+                    if (person.isEnabled) Workspace else Color(0xFFEDEFEA),
+                    trailing = {
+                        Checkbox(
+                            checked = person.isEnabled,
+                            onCheckedChange = { enabled ->
+                                runAction { InventoryStorage.setResponsibleEnabled(person.type, person.id, enabled) }
+                            }
+                        )
+                    }
+                )
+            }
         }
         Panel("База данных"){
             InfoLine("Тип","SQLite")
@@ -644,7 +664,13 @@ private fun HelpRequestDialog(initial:HelpRequest?,types:List<Task>,venues:List<
     var urgent by remember(initial?.id) { mutableStateOf(initial?.isUrgent ?: false) }
     var personKey by remember(initial?.id) { mutableStateOf(if(initial?.responsibleType != null && initial.responsibleId != null) initial.responsibleType+":"+initial.responsibleId else "none") }
     var description by remember(initial?.id) { mutableStateOf(initial?.description ?: "") }
-    val person=responsible.firstOrNull{it.type+":"+it.id==personKey}
+    val selectableResponsible = if (
+        initial?.responsibleType != null && initial.responsibleId != null &&
+        responsible.none { it.type == initial.responsibleType && it.id == initial.responsibleId }
+    ) {
+        responsible + ResponsibleOption(initial.responsibleId, initial.responsibleType, initial.responsibleName, initial.responsiblePhone, false)
+    } else responsible
+    val person=selectableResponsible.firstOrNull{it.type+":"+it.id==personKey}
     FormDialog(if(initial==null)"Новая заявка на помощь" else "Редактирование заявки №"+initial.id,onDismiss,{
         Field("Дата и время регистрации",created,{created=it},placeholder="2027-01-03 09:00")
         TextDropdown("Статус",status,HelpStatuses,onSelected = { status = it })
@@ -653,7 +679,7 @@ private fun HelpRequestDialog(initial:HelpRequest?,types:List<Task>,venues:List<
         IdDropdown("Помещение",room,rooms.filter{it.venueId==venue}.map{it.id to it.name},{room=it},true)
         Field("Ожидаемая дата выполнения",due,{due=it},placeholder="2027-01-03 16:00")
         Row(verticalAlignment=Alignment.CenterVertically){Checkbox(urgent,{urgent=it});Text("Срочная заявка",color=Ink,fontSize=12.sp)}
-        PairDropdown("Ответственный",personKey,listOf("none" to "Не назначен")+responsible.map{(it.type+":"+it.id) to (it.name+" · "+if(it.type=="employee")"сотрудник" else "волонтёр")},onSelected = { personKey = it })
+        PairDropdown("Ответственный",personKey,listOf("none" to "Не назначен")+selectableResponsible.map{(it.type+":"+it.id) to (it.name+" · "+if(it.type=="employee")"сотрудник" else "волонтёр"+if(!it.isEnabled)" · отключён" else "")},onSelected = { personKey = it })
         Text("Телефон ответственного: "+(person?.phone?: "не указан"),color=Muted,fontSize=11.sp)
         Field("Описание",description,{description=it},multiline=true)
     },{if(work!=null&&venue!=null)onSave(HelpRequestInput(created,status,work!!,venue!!,room,due,urgent,person?.type,person?.id,description))},
